@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Mosquito — an interactive website and experimental film.">
+  <title>Mosquito</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #000;
+      color: #fff;
+    }
+
+    body { margin: 0; }
+
+    .cover {
+      position: relative;
+      min-height: max(300px, 100svh);
+      text-align: center;
+    }
+
+    h1 {
+      position: absolute;
+      inset: 42.8% 0 auto;
+      margin: 0;
+      transform: translateY(-50%);
+      font-size: min(16.2vw, 23.35svh);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: .07em;
+      text-indent: .07em;
+    }
+
+    .spotlight-title {
+      appearance: none;
+      padding: .09em 0;
+      border: 0;
+      margin: -.09em 0;
+      font: inherit;
+      letter-spacing: inherit;
+      text-indent: 0;
+      vertical-align: top;
+      color: transparent;
+      background:
+        radial-gradient(ellipse 40% 104% at var(--light-x, 28%) var(--light-y, 44%),
+          #fff 4%, #ededf4 24%, rgba(214, 218, 235, .55) 55%, transparent 100%),
+        radial-gradient(ellipse 32% 95% at var(--trail-x, 22%) var(--trail-y, 50%),
+          rgba(203, 209, 232, .30), transparent 100%),
+        #626262;
+      background-clip: text;
+      cursor: pointer;
+    }
+
+    .spotlight-title[aria-pressed="true"] { color: #fff; }
+    .spotlight-title:focus-visible { outline: 2px solid #b7b7b7; outline-offset: 8px; }
+
+    .entries {
+      position: absolute;
+      inset: 79.25% 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      justify-items: center;
+      transform: translateY(-50%);
+    }
+
+    .entries a {
+      display: grid;
+      align-items: center;
+      width: clamp(112px, 21.7vw, 300px);
+      min-height: 44px;
+      color: #000;
+      text-decoration: none;
+      border-radius: 8px;
+    }
+
+    .entries a span {
+      display: grid;
+      min-height: clamp(25px, 4.55svh, 42px);
+      place-items: center;
+      border-radius: 8px;
+      background: #b7b7b7;
+      font-size: clamp(16px, 2.53vw, 29px);
+      line-height: 1.15;
+      letter-spacing: .015em;
+      transition: background-color 160ms ease;
+    }
+
+    .entries a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+    .entries a:hover span, .entries a:focus-visible span { background: #e1e1e1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .entries a span { transition: none; }
+    }
+
+    @media (forced-colors: active) {
+      .spotlight-title, .spotlight-title[aria-pressed="true"] {
+        color: ButtonText;
+        background: none;
+        background-color: ButtonFace;
+      }
+    }
+  </style>
+  <script src="cover-spotlight.js?v=120" defer></script>
+</head>
+<body>
+  <main class="cover">
+    <h1>Mosquito</h1>
+    <nav class="entries" aria-label="Mosquito projects">
+      <a href="./experience.html"><span>Website</span></a>
+      <a href="https://youtu.be/nQuPGrdiq2k"><span>Video</span></a>
+    </nav>
+  </main>
+</body>
+</html>

@@ -1,0 +1,47 @@
+.water-scene{position:fixed;inset:0;z-index:100;background:#fff;visibility:hidden;opacity:0;pointer-events:none;overflow:hidden;outline:none;touch-action:none;cursor:crosshair}
+.water-scene.is-active{visibility:visible;opacity:1;pointer-events:auto}
+.water-scene canvas{position:absolute;inset:0;width:100%;height:100%}
+.water-scene.is-birthing{cursor:ns-resize}
+.water-scene.is-clouds{cursor:ns-resize}
+.water-scene[data-water-phase="black"],.water-scene[data-water-phase="question"],.water-scene[data-water-phase="leaving"]{background:#000;cursor:default}
+.water-story-title{transition:opacity .85s ease,filter .85s ease}
+.water-scene.is-clouds .water-story-title{opacity:0;filter:blur(8px)}
+.cloud-biography{position:absolute;inset:0;pointer-events:none}
+.cloud-biography-entry{
+  position:absolute;top:9.1%;left:4.1%;width:35.2%;
+  color:#101618;font:400 clamp(15px,2.1vw,40px)/1.38 Arial,sans-serif;
+  letter-spacing:-.035em;
+}
+.cloud-biography-entry,.cloud-searching{
+  opacity:var(--cloud-text-opacity,0);
+  filter:blur(calc((1 - var(--cloud-text-opacity,0)) * 2.4px));
+}
+.cloud-biography-entry:nth-child(even){top:auto;left:auto;right:3.7%;bottom:8.2%}
+.cloud-biography-entry h2{margin:0 0 .32em;font:inherit;letter-spacing:-.024em}
+.cloud-biography-entry p{margin:0;font-family:system-ui,sans-serif;font-weight:300}
+.cloud-biography-entry p+p{margin-top:1.38em}
+.cloud-searching{
+  position:absolute;top:46.6%;inset-inline:5%;margin:0;
+  transform:translateY(-50%);text-align:center;pointer-events:none;
+  color:#101618;font:300 clamp(21px,3.4vw,60px)/1.25 system-ui,sans-serif;
+}
+@media(max-aspect-ratio:1/1){
+  .cloud-biography-entry{top:8%;left:6%;width:76%;font-size:clamp(15px,3.7vw,24px)}
+  .cloud-biography-entry:nth-child(even){right:6%;bottom:8.2%}
+}
+@media(prefers-reduced-motion:reduce){.cloud-biography-entry,.cloud-searching{filter:none}}
+.water-gesture-hint{position:absolute;bottom:3.4%;left:5%;right:5%;margin:0;text-align:center;font:11px/1.6 Arial,sans-serif;letter-spacing:.16em;color:#78939e;pointer-events:none;opacity:.75;animation:water-hint-in 1.5s 2.4s both}
+@keyframes water-hint-in{from{opacity:0;transform:translateY(4px)}to{opacity:.75;transform:translateY(0)}}
+.water-story-title{position:absolute;left:5%;right:5%;bottom:9%;margin:0;text-align:center;color:#608c9b;font-family:Georgia,'Times New Roman',serif;font-style:normal;font-size:clamp(22px,2.5vw,38px);font-weight:700;line-height:1.06;letter-spacing:.018em;pointer-events:none}
+.water-story-title .story-letter{display:inline-block;white-space:pre;opacity:0}
+.water-scene.is-active .water-story-title .story-letter{animation:storyLetterEnter .85s cubic-bezier(.22,.7,.25,1) both;animation-delay:var(--letter-delay)}
+.water-impact-title{position:absolute;inset:0;display:grid;place-items:center;padding:6vw;margin:0;text-align:center;color:#e5e5e3;font-family:Georgia,'Times New Roman',serif;font-size:clamp(26px,4.1vw,92px);font-weight:700;line-height:1.06;letter-spacing:.018em;pointer-events:none;visibility:hidden;opacity:0}
+.water-impact-title.is-visible{visibility:visible;opacity:1}
+.water-impact-title > span{max-width:100%;text-wrap:balance}
+.water-impact-title .story-word{display:inline-block;white-space:nowrap}
+.water-impact-title .story-letter{display:inline-block;white-space:pre;opacity:0}
+.water-impact-title.is-entering .story-letter{animation:storyLetterEnter .85s cubic-bezier(.22,.7,.25,1) both;animation-delay:var(--letter-delay)}
+.water-scene.is-leaving{opacity:0;filter:blur(22px);transition:opacity var(--water-exit-duration,2.6s) ease,filter var(--water-exit-duration,2.6s) ease;pointer-events:auto}
+.entry-film.is-water-arrival video{animation:water-film-arrive 2.6s ease both}
+@keyframes water-film-arrive{from{filter:blur(18px)}to{filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){.water-scene.is-active .story-letter{animation:none;opacity:1}.water-scene.is-leaving{filter:none;transition:opacity var(--water-exit-duration,1s)}.entry-film.is-water-arrival video{animation:none}}

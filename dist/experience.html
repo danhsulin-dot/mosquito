@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="theme-color" content="#101626">
+  <meta name="description" content="一个微量输入如何穿过身体边界，被感知与反应不断放大，并留下不可逆的余痕。">
+  <title>余痕 · 失控夜游</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23101626'/%3E%3Cpath d='M8 33h21m8 0h19' stroke='%23e5e9e8' stroke-width='2'/%3E%3Ccircle cx='33' cy='33' r='5' fill='%23d96158'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="experience.css?v=116">
+  <link rel="stylesheet" href="rising-ink.css?v=65">
+  <link rel="stylesheet" href="water-scene.css?v=117">
+  <link rel="stylesheet" href="maze-scene.css?v=143">
+  <link rel="stylesheet" href="sunrise-scene.css?v=96">
+  <link rel="stylesheet" href="chapter-panel.css?v=127">
+  <link rel="stylesheet" href="experience-replay.css?v=145">
+  <script type="importmap">{"imports":{"three":"./vendor/three-r170/three.module.min.js"}}</script>
+  <style>
+    html,body,.opening-cover{background:#101626}
+    .opening-cover img{object-fit:contain!important;object-position:50% 50%!important;transform:none!important}
+  </style>
+</head>
+<body class="is-door-stage is-text-minimal" data-scene="0">
+  <div class="arched-door-asset" id="arched-door-asset" aria-hidden="false">
+    <h1 class="door-story-title"><span>Are you ready to</span><span>hear my story ?</span></h1>
+    <div class="arched-door-crop">
+      <video id="arched-door-video" src="arched-door-source.mp4?v=59" preload="auto" playsinline disablepictureinpicture></video>
+    </div>
+  </div>
+  <div class="door-whiteout" id="door-whiteout" aria-hidden="true"></div>
+  <section class="water-scene" id="water-scene" aria-hidden="true" aria-label="点击水面泛起涟漪" tabindex="-1">
+    <canvas id="water-canvas" aria-hidden="true"></canvas>
+    <p class="water-story-title" aria-label="I was born in the water"><span>I was born in the water</span></p>
+    <div class="cloud-biography" lang="en">
+      <div class="cloud-biography-entry" hidden>
+        <h2>ORIGIN :</h2>
+        <p>I don't know how long we've existed.<br>As early as approximately 130 million years ago, our ancestors left behind fossils.<br>The world keeps changing, yet our story continues.</p>
+      </div>
+      <div class="cloud-biography-entry" hidden>
+        <h2>PERCEPTION :</h2>
+        <p>We perceive targets through carbon dioxide, odors, and temperature.<br>Even in darkness, I can follow the faint clues to find you.</p>
+      </div>
+      <div class="cloud-biography-entry" hidden>
+        <h2>FEEDING :</h2>
+        <p>Nectar is our food, while female mosquitoes also consume blood to obtain the nutrients necessary for egg production.<br>The mouthparts pierce the skin, and saliva is injected accordingly; thus, a brief contact occurs.</p>
+      </div>
+      <div class="cloud-biography-entry" hidden>
+        <h2>TRANSMISSION :</h2>
+        <p>Humans call us disease vectors.<br>Malaria, dengue fever, yellow fever...<br>Some mosquitoes are capable of carrying pathogens, linking tiny contacts to a broader world.</p>
+      </div>
+      <div class="cloud-biography-entry" hidden>
+        <h2>COEXISTENCE :</h2>
+        <p>From the ancient forests to modern cities, we have always shared the same world with humanity.<br>You constantly change the environment, and we are adapting to each change.</p>
+        <p>Until today, we still leave traces in each other's lives.</p>
+      </div>
+    </div>
+    <p class="cloud-searching" lang="en" hidden>We are still searching...</p>
+    <p class="water-impact-title" aria-label="Why are you striking me?" aria-hidden="true" role="status"><span>Why are you striking me?</span></p>
+    <p class="water-gesture-hint" aria-live="polite"></p>
+  </section>
+  <div class="entry-film" id="entry-film" aria-hidden="true">
+  </div>
+  <div class="switch-film" id="switch-film" aria-hidden="true">
+    <video id="switch-film-video" src="light-switch-film.mp4?v=41" preload="auto" playsinline disablepictureinpicture></video>
+  </div>
+  <section class="maze-stage" id="maze-stage" aria-label="跟随小球的轨道" aria-hidden="true" tabindex="-1">
+    <div class="maze-viewport" id="maze-viewport"></div>
+    <p class="maze-loading" id="maze-loading" role="status">正在载入轨道…</p>
+    <div class="maze-actions">
+      <p id="maze-hint" role="status" aria-live="polite">沿轨道向前滚动</p>
+      <button id="maze-retry" type="button" hidden>重新载入</button>
+      <button id="maze-continue" type="button" hidden disabled>推动小球</button>
+    </div>
+  </section>
+  <canvas id="world" aria-hidden="true"></canvas>
+  <div id="transition" aria-hidden="true"></div>
+
+  <header class="hud">
+    <div class="brand">余痕<span>/ A SYSTEM IN PAIN</span></div>
+    <div class="chapter-readout"><span id="chapter-number">01</span><i></i><span>05</span></div>
+  </header>
+
+  <main id="experience">
+    <section class="scene scene-0 is-current" aria-label="输入" aria-hidden="false">
+      <div class="scene-copy">
+        <span class="chapter-kicker">23:47 / 夜晚开始之前</span>
+        <p class="opening-line" id="input-caption">一次微小的进入即将发生。</p>
+      </div>
+    </section>
+    <section class="scene scene-1" aria-label="拍打、寻找与干预" aria-hidden="true">
+      <div class="scene-copy">
+        <span class="chapter-kicker">信息失真 / 感知冲突</span>
+        <h2>耳朵说有<br>光说没有</h2>
+        <p id="distortion-caption">威胁在感知之间游移，无法被确认，也无法被忽略。</p>
+      </div>
+      <div class="swat-marks" id="swat-marks" aria-hidden="true"></div>
+      <button class="light-switch" id="light-switch" type="button" aria-label="按下墙壁开关开灯" aria-hidden="true" disabled>
+        <svg class="switch-plate" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+          <path d="M29 18 Q19 18 20 30 L22 194 Q22 202 32 202 L190 202 Q198 202 198 191 L201 29 Q201 18 189 18 Z"/>
+          <g class="switch-rocker"><path d="M44 64 L176 64 L179 69 L43 69 Z"/><path d="M44 69 L177 69 L174 172 L46 170 Z"/><path d="M108 69 L108 75 Q110 80 112 75 L112 69"/></g>
+        </svg>
+        <span class="switch-visitor" id="switch-visitor" aria-hidden="true">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><g class="visitor-wings"><ellipse cx="17" cy="20" rx="12" ry="3" transform="rotate(-28 17 20)"/><ellipse cx="31" cy="20" rx="12" ry="3" transform="rotate(28 31 20)"/></g><ellipse class="visitor-body" cx="24" cy="28" rx="2.5" ry="8"/><circle class="visitor-body" cx="24" cy="16" r="3"/><path d="M24 13 L24 5 M21 22 L13 27 L9 36 M27 22 L35 27 L40 36 M22 27 L17 34 L16 43 M26 27 L31 34 L33 43 M21 18 L15 13 L13 6 M27 18 L33 13 L36 7"/></svg>
+        </span>
+      </button>
+      <span class="switch-words" lang="en">I’m here</span>
+    </section>
+    <section class="scene scene-2" aria-label="瞬时疼痛" aria-hidden="true">
+      <div class="scene-copy">
+        <span class="chapter-kicker">第一支箭 / 第二支箭</span>
+        <h2>疼痛不只<br>发生一次</h2>
+        <p id="feedback-caption">第一下来自撞击。第二下，来自不肯让它过去。</p>
+      </div>
+    </section>
+    <section class="scene scene-4" aria-label="滚轮展开海上日出" aria-hidden="true">
+      <div class="scene-copy">
+        <span class="chapter-kicker">止息 / 新的平衡</span>
+        <h2>系统平静了<br>但没有复原</h2>
+        <p id="stillness-caption">反应链停下了。痕迹、疲惫和新的平衡一起留下。</p>
+        <p class="endnote">天亮不是清零。身体仍要准时进入白天。</p>
+      </div>
+    </section>
+  </main>
+
+  <aside class="reflection" id="reflection" aria-live="polite">
+    <span id="reflection-key">微量输入</span>
+    <p id="reflection-copy">小到几乎没有感觉，也足以改变系统原有的状态。</p>
+  </aside>
+
+  <div class="stage-meter" aria-label="体验进度">
+    <span class="active"></span><span></span><span></span><span></span><span></span>
+  </div>
+  <div class="instruction" id="instruction"><span class="instruction-symbol">◎</span><span id="instruction-text">移动鼠标，靠近门缝 · 点击进入夜晚</span></div>
+  <div class="cursor" id="cursor" aria-hidden="true"><i></i></div>
+  <div class="status" id="status" role="status" aria-live="polite">准备进入房间</div>
+  <button class="garden-restart" id="garden-restart" type="button" aria-label="重新开始整个体验"><span aria-hidden="true">↺</span> 再走一遍</button>
+  <script src="story-text.js?v=64"></script>
+  <script src="water-birth.js?v=148"></script>
+  <script src="water-clouds.js?v=123"></script>
+  <script src="water-scene.js?v=148"></script>
+  <script src="maze-scene.js?v=148"></script>
+  <script src="entry-music.js?v=147"></script>
+  <script src="experience-replay.js?v=148"></script>
+  <script src="experience.js?v=147"></script>
+  <script src="chapter-panel.js?v=127"></script>
+</body>
+</html>

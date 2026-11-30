@@ -1,0 +1,10 @@
+body.is-garden-stage{background:#6b99b6;cursor:crosshair}
+body.is-garden-stage .cursor{opacity:0!important}
+body.is-garden-stage .instruction{color:#d9edf2;bottom:30px;text-shadow:0 1px 8px rgba(18,57,87,.5);font-size:12px;letter-spacing:.12em;pointer-events:none}
+body.is-garden-stage .instruction-symbol{display:none}
+#transition.is-running.dawn{background:radial-gradient(circle at 50% 65%,#c7dfe7 0%,#94b9ce 26%,#597d9f 64%,#213650 100%)}
+.garden-restart{position:fixed;right:32px;top:28px;z-index:26;display:none;align-items:center;gap:10px;appearance:none;border:1px solid rgba(225,239,244,.34);border-radius:30px;padding:11px 17px;background:rgba(80,120,154,.13);backdrop-filter:blur(8px);color:#eff6f7;font:11px/1.4 Arial,sans-serif;letter-spacing:.12em;cursor:pointer;transition:background .3s,border-color .3s}
+body.is-garden-stage .garden-restart{display:flex}
+.garden-restart:hover{background:rgba(80,120,154,.3);border-color:rgba(240,248,250,.7)}
+.garden-restart:focus-visible{outline:2px solid #e7eff3;outline-offset:4px}
+@media(max-width:600px){.garden-restart{right:18px;top:max(18px,env(safe-area-inset-top));padding:10px 13px}body.is-garden-stage .instruction{left:16px;right:16px;bottom:max(24px,env(safe-area-inset-bottom));font-size:10px;text-align:center}}

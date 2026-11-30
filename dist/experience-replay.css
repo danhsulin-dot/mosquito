@@ -1,0 +1,15 @@
+html.is-involuntary-replay {filter:grayscale(1)}
+#involuntary-veil,#ending-blackout {position:fixed;inset:0;display:none;pointer-events:none}
+#involuntary-veil {z-index:2147483500;background:rgba(128,128,128,.20)}
+#involuntary-veil canvas {display:block;width:100%;height:100%}
+#ending-blackout {z-index:2147483600;background:#000}
+#involuntary-veil.is-visible,#ending-blackout.is-visible {display:block}
+body.is-involuntary-replay {cursor:none!important}
+body.is-involuntary-replay #maze-stage:not(.is-active) {transition:none;visibility:hidden}
+body.is-involuntary-replay #chapter-nav-root,
+body.is-involuntary-replay #garden-restart,
+body.is-involuntary-replay #cursor,
+body.is-involuntary-replay #instruction,
+body.is-involuntary-replay .water-gesture-hint,
+body.is-involuntary-replay #maze-hint,
+body.is-involuntary-replay #maze-continue {visibility:hidden!important;pointer-events:none!important}

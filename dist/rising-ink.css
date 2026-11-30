@@ -1,0 +1,295 @@
+.rising-ink-stage{
+  position:fixed;
+  z-index:90;
+  inset:0;
+  overflow:hidden;
+  display:grid;
+  place-items:center;
+  background:#101626;
+  color:#f2f0e9;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  cursor:none;
+  isolation:isolate;
+  transition:opacity .9s cubic-bezier(.3,.65,.25,1),visibility 0s linear .9s;
+}
+.rising-ink-stage.is-active{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transition:opacity .65s cubic-bezier(.3,.65,.25,1),visibility 0s;
+}
+.rising-ink-stage.is-leaving{
+  opacity:0;
+  visibility:visible;
+  pointer-events:none;
+  transition:opacity .9s cubic-bezier(.3,.65,.25,1);
+}
+.rising-ink-stage.is-gone{visibility:hidden!important;transition:none!important}
+.rising-ink-stage::before{
+  content:"";
+  position:absolute;
+  inset:-18%;
+  z-index:-1;
+  background:
+    radial-gradient(circle at 50% 46%,rgba(71,63,137,.12),transparent 34%),
+    radial-gradient(circle at 22% 18%,rgba(144,189,212,.035),transparent 28%);
+  opacity:.82;
+}
+.rising-ink-frame{
+  width:min(1180px,88vw);
+  min-height:min(430px,56vh);
+  display:grid;
+  place-items:center;
+  padding:clamp(36px,7vw,96px);
+  perspective:1100px;
+}
+.rising-ink-text{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:0 .27em;
+  max-width:100%;
+  color:currentColor;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  font-size:clamp(54px,7.5vw,104px);
+  font-weight:700;
+  line-height:.96;
+  letter-spacing:-.055em;
+  text-align:center;
+  user-select:none;
+  -webkit-user-select:none;
+  transform-style:preserve-3d;
+}
+.rising-ink-word{
+  display:inline-flex;
+  white-space:nowrap;
+  transform-style:preserve-3d;
+}
+.rising-ink-glyph{
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  transform-style:preserve-3d;
+  isolation:isolate;
+}
+.rising-ink-glyph > span{
+  grid-area:1/1;
+  display:block;
+  transform-origin:50% 54%;
+  will-change:transform;
+  pointer-events:none;
+}
+.rising-ink-plate{
+  color:var(--plate-color,#3a1db8);
+  z-index:var(--plate-z,0);
+  opacity:.98;
+}
+.rising-ink-face{
+  position:relative;
+  z-index:12;
+  color:currentColor;
+  text-shadow:0 .08em .22em rgba(0,0,0,.36);
+}
+.rising-ink-inline-next{
+  appearance:none;
+  -webkit-appearance:none;
+  min-width:0;
+  margin:0 0 0 .22em;
+  padding:0;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  line-height:inherit;
+  letter-spacing:inherit;
+  cursor:default;
+}
+.rising-ink-inline-next:disabled{opacity:1;color:inherit}
+.rising-ink-stage.is-ready .rising-ink-inline-next{cursor:pointer}
+.rising-ink-stage.is-ready .rising-ink-inline-next .rising-ink-face{
+  animation:risingInkQuestion 2.6s ease-in-out infinite;
+}
+.rising-ink-stage.is-ready .rising-ink-inline-next:hover .rising-ink-face{
+  color:#c9bbff;
+  text-shadow:0 0 .24em rgba(177,158,239,.48);
+}
+.rising-ink-inline-next:focus-visible{
+  outline:2px solid rgba(177,158,239,.82);
+  outline-offset:.08em;
+}
+.rising-ink-inline-next:active{transform:scale(.92)}
+.rising-ink-pointer{
+  position:fixed;
+  z-index:5;
+  left:0;
+  top:0;
+  width:34px;
+  height:34px;
+  border:1px solid rgba(177,158,239,.72);
+  border-radius:50%;
+  opacity:0;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+  box-shadow:0 0 0 1px rgba(58,29,184,.14),0 0 24px rgba(177,158,239,.08);
+  transition:width .18s ease,height .18s ease,opacity .22s ease,border-color .22s ease;
+}
+.rising-ink-pointer::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:3px;
+  height:3px;
+  border-radius:50%;
+  background:#b19eef;
+  transform:translate(-50%,-50%);
+}
+.rising-ink-pointer.is-visible{opacity:1}
+.rising-ink-pointer.is-down{width:22px;height:22px;border-color:rgba(242,240,233,.88)}
+body.is-rising-ink .hud,
+body.is-rising-ink .scene,
+body.is-rising-ink .reflection,
+body.is-rising-ink .stage-meter,
+body.is-rising-ink .instruction,
+body.is-rising-ink > .cursor{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+@keyframes risingInkQuestion{
+  0%,100%{color:#f2f0e9;text-shadow:0 .08em .22em rgba(0,0,0,.36)}
+  48%{color:#cfc5fa;text-shadow:0 0 .2em rgba(177,158,239,.32)}
+}
+.arched-door-asset{
+  position:fixed;
+  z-index:80;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  mix-blend-mode:normal;
+  overflow:hidden;
+  background:#000;
+  transition:opacity .7s cubic-bezier(.3,.65,.25,1),visibility 0s linear .7s;
+}
+.arched-door-crop{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+}
+.arched-door-crop video{
+  position:absolute;
+  top:18vh;
+  left:calc(78vw - 68.2vh);
+  display:block;
+  width:auto;
+  max-width:none;
+  height:84vh;
+  background:#000;
+  /* The whole scene moves into the doorway; no crop or feathered video edge. */
+}
+.door-story-title{
+  position:absolute;
+  z-index:1;
+  top:45%;
+  left:3%;
+  margin:0;
+  color:#e5e5e3;
+  font-family:Georgia,'Times New Roman',serif;
+  font-size:clamp(26px,4.1vw,92px);
+  font-weight:700;
+  line-height:1.06;
+  letter-spacing:.018em;
+  pointer-events:none;
+  opacity:1;
+  transition:opacity .55s ease;
+}
+.door-story-title > span{display:block;white-space:nowrap}
+.door-story-title > span + span{margin-left:14.5vw}
+.door-story-title .story-letter{display:inline-block;white-space:pre}
+.door-story-title.is-entering .story-letter{
+  animation:storyLetterEnter .85s cubic-bezier(.22,.7,.25,1) both;
+  animation-delay:var(--letter-delay);
+}
+@keyframes storyLetterEnter{
+  0%{opacity:0;transform:translateY(-.65em);filter:blur(8px)}
+  70%{opacity:1;transform:translateY(.035em);filter:blur(0)}
+  100%{opacity:1;transform:translateY(0);filter:blur(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .door-story-title.is-entering .story-letter{animation:none}
+}
+body.is-arched-door-opening .door-story-title,
+body.is-door-whiteout .door-story-title{opacity:0}
+body.is-door-stage{
+  background:#000!important;
+  color:#fff;
+  transition:none!important;
+}
+body.is-door-stage #world,
+body.is-door-stage #transition,
+body.is-door-stage .hud,
+body.is-door-stage .scene,
+body.is-door-stage .reflection,
+body.is-door-stage .stage-meter,
+body.is-door-stage .instruction,
+body.is-door-stage > .cursor{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+  transition:none!important;
+}
+body.is-door-stage .arched-door-asset{
+  opacity:1;
+  visibility:visible;
+  transition:opacity .7s cubic-bezier(.3,.65,.25,1),visibility 0s;
+}
+body.is-door-stage.is-arched-door-opening .arched-door-asset{
+  opacity:1!important;
+  visibility:visible!important;
+}
+body.is-door-whiteout-leaving .arched-door-asset{
+  opacity:0!important;
+  visibility:hidden!important;
+  transition:opacity .32s linear,visibility 0s linear .32s!important;
+}
+.door-whiteout{
+  position:fixed;
+  z-index:90;
+  inset:0;
+  background:#fff;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .24s linear,visibility 0s linear .24s;
+}
+body.is-door-whiteout .door-whiteout{
+  opacity:1;
+  visibility:visible;
+  transition:opacity .24s linear,visibility 0s;
+}
+body.is-door-whiteout.is-door-whiteout-leaving .door-whiteout{
+  opacity:0;
+  visibility:visible;
+  transition:opacity .88s cubic-bezier(.36,.08,.28,1);
+}
+@media(max-width:800px){
+  .rising-ink-stage{cursor:auto}
+  .rising-ink-frame{width:94vw;min-height:62vh;padding:34px 18px 104px}
+  .rising-ink-text{font-size:clamp(42px,13vw,78px);line-height:1.02;gap:.08em .25em}
+  .rising-ink-pointer{display:none}
+  .door-story-title{top:13%;left:6%;font-size:clamp(23px,5.4vw,42px)}
+  .door-story-title > span + span{margin-left:13vw}
+  .arched-door-crop video{top:30vh;left:calc(66vw - 55.2vh);height:68vh}
+}
+@media(prefers-reduced-motion:reduce){
+  .rising-ink-stage,.arched-door-asset,.door-whiteout{transition-duration:.01ms!important}
+  .rising-ink-stage.is-ready .rising-ink-inline-next .rising-ink-face{animation:none!important}
+}

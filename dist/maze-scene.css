@@ -1,0 +1,20 @@
+.maze-stage{position:fixed;inset:0;z-index:90;background:#000;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .8s ease,visibility 0s .8s;outline:none;overflow:hidden;touch-action:none;cursor:default}
+.maze-stage.is-active{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .38s ease}
+.maze-viewport{position:absolute;inset:0;background:#000}
+.maze-stage::after{content:"";position:absolute;inset:0;z-index:2;background:#fff;opacity:var(--maze-white,0);pointer-events:none}
+.maze-viewport canvas{display:block;width:100%;height:100%;touch-action:none;cursor:default;outline:none}
+.maze-loading{position:absolute;left:10%;right:10%;top:46%;margin:0;text-align:center;font:13px/1.6 Arial,sans-serif;color:#b5c7ce;letter-spacing:.12em;pointer-events:none}
+.maze-loading[hidden]{display:none}
+.maze-actions{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));left:6%;right:6%;display:flex;align-items:center;justify-content:center;gap:24px;color:#a7b9c1}
+.maze-actions p{font:11px/1.6 Arial,sans-serif;letter-spacing:.1em;margin:0;padding:6px 10px;color:#edf3f5;background:rgba(8,16,22,.78);border-radius:4px}
+.maze-actions p:empty{display:none}
+.maze-actions button{appearance:none;background:rgba(8,16,22,.82);border:1px solid rgba(189,210,220,.25);border-radius:2px;color:#dde6e8;padding:12px 20px;font:12px/1.4 Arial,sans-serif;letter-spacing:.12em;cursor:pointer;transition:background .25s,border-color .25s,opacity .25s}
+.maze-actions button:hover{background:rgba(24,42,54,.9);border-color:rgba(214,231,237,.6)}
+.maze-actions button:focus-visible{outline:1px solid #e6f0f3;outline-offset:5px}
+.maze-actions button:disabled{opacity:.35;cursor:wait}
+.maze-actions [hidden]{display:none}
+.maze-actions span{margin-left:10px}
+body.is-model-stage .cursor{opacity:0!important}
+body.is-ending-stage .garden-restart{display:flex;z-index:160}
+@media(max-width:600px){.maze-actions{bottom:max(22px,env(safe-area-inset-bottom));flex-direction:column;gap:14px}.maze-actions p{font-size:10px}.maze-actions button{padding:11px 18px}}
+@media(prefers-reduced-motion:reduce){.maze-stage,.maze-stage.is-active{transition:none}}

@@ -49,10 +49,25 @@
       this.exitFadeStart = .74; this.exitFadeEnd = .795;
       this.entryCanvas = document.createElement('canvas'); this.entryCtx = this.entryCanvas.getContext('2d');
       // A closed animation loop in local cloud coordinates, not a screen filter.
-      this.sprites = Array.from({length: 6}, (_, i) =>
-        Array.from({length: 6},(_,f)=>cloud(i*79+11,f/6*TAU)));
+      this.sprites = Array.from({length: 6}, () => Array(6));
+      // Spread the unchanged cloud artwork across idle slices instead of
+      // blocking the first door frame with all 36 painted sprites at once.
+      const pending = Array.from({length:36},(_,n)=>[Math.floor(n/6),n%6]);
+      const schedule = callback => typeof requestIdleCallback === 'function'
+        ? requestIdleCallback(callback,{timeout:250}) : setTimeout(callback,16);
+      const prepareNext = () => {
+        const item = pending.shift();
+        if (!item) return;
+        const [i,f] = item;
+        this.spriteFrame(i,f);
+        if (pending.length) schedule(prepareNext);
+      };
+      schedule(prepareNext);
       this.working=this.sprites.map(()=>{const c=document.createElement('canvas');c.width=400;c.height=320;return c;});
       this.layers = Array.from({length: 9}, (_, i) => ({z: .75 + i * .47, turn: noise(i + 10) * TAU, seed: i * 23}));
+    }
+    spriteFrame(i,f) {
+      return this.sprites[i][f] ||= cloud(i*79+11,f/6*TAU);
     }
     course(progress, motion = {}) {
       const unit = Math.min(innerWidth, innerHeight);
@@ -189,8 +204,8 @@
       const animated=this.sprites.map((frames,i)=>{
         const t=((time/72+i*.17)%1)*frames.length,f=Math.floor(t),a=t-f;
         const c=this.working[i].getContext('2d');c.clearRect(0,0,400,320);c.globalCompositeOperation='source-over';
-        c.globalAlpha=1-a;c.drawImage(frames[f],0,0);c.globalCompositeOperation='lighter';
-        c.globalAlpha=a;c.drawImage(frames[(f+1)%frames.length],0,0);
+        c.globalAlpha=1-a;c.drawImage(this.spriteFrame(i,f),0,0);c.globalCompositeOperation='lighter';
+        c.globalAlpha=a;c.drawImage(this.spriteFrame(i,(f+1)%frames.length),0,0);
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         return this.working[i];
       });

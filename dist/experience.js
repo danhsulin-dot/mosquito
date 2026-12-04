@@ -3,6 +3,7 @@ const storyLater=(action,milliseconds)=>setTimeout(action,window.ExperienceRepla
 const $ = selector => document.querySelector(selector);
 const canvas = $('#world');
 const ctx = canvas.getContext('2d');
+const waterStage = $('#water-scene');
 const body = document.body;
 const root = document.documentElement;
 const openingCover = $('#opening-cover');
@@ -48,6 +49,7 @@ let trails = [], misses = [], memoryPath = [], cycleResidue = [];
 let pointer = { x: width * .52, y: height * .52, seen: false };
 let flashlight = { x: width * .52, y: height * .52, vx: 0, vy: 0 };
 let audio = null, audioReady = false, audioMaster = null, audioLimiter = null, mosquito = null, lastFrame = 0;
+let worldCovered = false;
 let foundMosquito = false, mosquitoFoundAt = 0, mosquitoFlee = { x: 0, y: 0, at: 0 }, lastSlapAt = 0;
 let lastTrailAt = 0, joltAt = 0;
 let focus = 0, pointerSpeed = 0, lastPointerAt = 0, lastStartleAt = 0, swatLockedUntil = 0;
@@ -762,6 +764,13 @@ function beginSwatScene() {
 
 function beginHuntScene() {
   resetSwatScene();
+  // Warm the later film here, instead of competing with the opening video
+  // and the first frame for bandwidth when the page initially loads.
+  if (switchFilmVideo && !switchFilmVideo.dataset.preloadStarted) {
+    switchFilmVideo.dataset.preloadStarted = 'true';
+    switchFilmVideo.preload = 'auto';
+    switchFilmVideo.load();
+  }
   body.classList.add('is-hunting');
   lightLevel = 0;
   scanDistance = 0;
@@ -2327,6 +2336,17 @@ function frame(now) {
   if (now - lastFrame < (reduced ? 80 : 28)) return;
   lastFrame = now;
   syncMosquitoBuzz(now);
+  // Opaque scene owners render their own frame. Keep the story/audio clocks
+  // alive without repainting the old canvas underneath them.
+  const covered = body.classList.contains('is-door-stage') ||
+    body.classList.contains('is-switch-film') || body.classList.contains('is-model-stage') ||
+    (waterStage?.classList.contains('is-active') && !waterStage.classList.contains('is-leaving'));
+  if (covered) {
+    if (!worldCovered) ctx.clearRect(0, 0, width, height);
+    worldCovered = true;
+    return;
+  }
+  worldCovered = false;
   updateOpeningTilt(now);
   ctx.clearRect(0, 0, width, height);
   if (scene === 0) drawInput(now);

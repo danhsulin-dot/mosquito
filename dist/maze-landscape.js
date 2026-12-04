@@ -26,7 +26,7 @@ export function createMazeLandscape(THREE,track,{direct=false}={}) {
     vertices.push(...position);
     grains.push(random(), random(), random(), layer);
   };
-  const xEnd = track.at(-1).surface.x;
+  const xEnd = track[track.length-1].surface.x;
   const routePixels = new Float32Array(track.length * 4);
   track.forEach(({surface},i)=>{
     routePixels[i*4]=surface.x;
@@ -244,11 +244,16 @@ export function createMazeLandscape(THREE,track,{direct=false}={}) {
         // a normal render target. Prepare the real screen variant without
         // drawing to it, otherwise first visible dust can still compile late.
         renderer.setRenderTarget(null);
-        if(renderer.compileAsync)await renderer.compileAsync(warmingScene,camera);
-        else renderer.compile(warmingScene,camera);
+        const compile=async()=>{
+          if(!renderer.compileAsync){renderer.compile(warmingScene,camera);return;}
+          let timer;
+          try {await Promise.race([renderer.compileAsync(warmingScene,camera),
+            new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Shader warmup timed out')),4000);})]);}
+          finally{clearTimeout(timer);}
+        };
+        await compile();
         renderer.setRenderTarget(target);
-        if(renderer.compileAsync)await renderer.compileAsync(warmingScene,camera);
-        else renderer.compile(warmingScene,camera);
+        await compile();
         renderer.render(warmingScene,camera);
         warmedUp=true;return true;
       } finally {

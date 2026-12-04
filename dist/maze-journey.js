@@ -9,12 +9,13 @@ export function createMazeJourney({motion,films,slabStart=32,waterLength=50,trac
   let transitionAge=0,transitionStart=null,transitionStartedAt=null,hiddenAt=null;
   let transitionSpeed=1.05,filmEntrySpeed=0,filmClock=0,clockRaw=0,clockAt=0,clockLast=0;
   let autoplay=false;
-  globalThis.document?.addEventListener?.('visibilitychange',()=>{
+  function visibilityChanged(){
     const now=storyNow()/1000;
     if(document.hidden)hiddenAt=now;
     else if(hiddenAt!==null){if(transitionStartedAt!==null)transitionStartedAt+=now-hiddenAt;
       clockLast=clockAt=now;hiddenAt=null;}
-  });
+  }
+  globalThis.document?.addEventListener?.('visibilitychange',visibilityChanged);
   const automatic=()=>['film1','film2','transition3','loading3','film3','ending'].includes(phase);
   const preparing=()=>['loading1','loading2','loading3'].includes(phase);
   const thirdDistance=waterLength+6,endingDistance=trackLength-5;
@@ -134,7 +135,7 @@ export function createMazeJourney({motion,films,slabStart=32,waterLength=50,trac
       } else if(media.error) {
         retryManually(index,now);
       } else {
-        waitSeconds=media.waiting?waitSeconds+dt:0;
+        waitSeconds=media.waiting&&!media.loading?waitSeconds+dt:0;
         if(waitSeconds>30) {films.reset();retryManually(index,now);}
       }
       return;
@@ -185,6 +186,7 @@ export function createMazeJourney({motion,films,slabStart=32,waterLength=50,trac
       if(phase==='bridge')manualFloor=entry==='tail'?26:28;
     },
     stop(){run++;films.reset();phase='off';media=null;manualSeconds=0;retryPending=false;transitionAge=0;transitionStart=null;transitionStartedAt=null;hiddenAt=null;autoplay=false;filmClock=clockRaw=clockAt=clockLast=0;},
+    dispose(){globalThis.document?.removeEventListener?.('visibilitychange',visibilityChanged);},
     getState:()=>({phase,autoplay,automatic:automatic(),preparing:preparing(),retryPending,manualSeconds,manualRequired:4,cues:{...cues},transitionAge,
       endingComplete:phase==='ending',endingTime:phase==='ending'?1142/30:phase==='film3'?media?.currentTime||0:0,
       transitionBlend:ease((motion.state.distance-waterLength+6)/12),transitionSpeed,filmClock,

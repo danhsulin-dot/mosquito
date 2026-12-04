@@ -1,7 +1,8 @@
 // Decode the supplied track once. A crossfaded PCM loop avoids replaying its
 // 1.6-second silent lead-in or relying on media-element end/restart timing.
 (() => {
-  const src='entry-journey-music.m4a?v=91',level=.52;
+  const sources=['entry-journey-music.m4a?v=91','entry-journey-music-compat.wav?v=150'],level=.52;
+  let src=sources[0];
   const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
   const ease=n=>{n=clamp(n);return n*n*(3-2*n);};
   // The scene supplies matching flight and text-exit coordinates, so the
@@ -13,20 +14,52 @@
     // Recede audibly earlier, leaving a softer tail instead of a loud final drop.
     return Math.expm1(1.5*remaining)/Math.expm1(1.5);
   };
-  const bytes=fetch(src).then(response=>{if(!response.ok)throw new Error('Music unavailable');return response.arrayBuffer();});
-  bytes.catch(()=>{});
+  const byteCache=new Map();
   let context=null,buffer=null,loading=null,source=null,envelope=null,journeyGain=null;
+  let retryTimer=0,retryCount=0,loadAttempts=0;
   let active=false,unlocked=false,error='',generation=0,sourceAt=0,stoppedElapsed=0,sourceStopAt=Infinity;
   let fadeIn=3,fadeOutAt=null,fadeOutDuration=0,fadeOutFrom=0;
   let maxProgress=0,journeyTarget=1,journeyFrom=1,journeyAt=0;
   let sourceDuration=0,trimStart=0,trimEnd=0,overlap=0,loopBoundaryStep=0,minLoopRms=0;
   function ensureContext(){
-    if(!context){
+    if(!context||context.state==='closed'){
       const AudioContext=window.AudioContext||window.webkitAudioContext;
       if(!AudioContext){error='Web Audio unavailable';return null;}
-      context=new AudioContext({latencyHint:'playback'});
+      try{context=new AudioContext({latencyHint:'playback'});}
+      catch(_){try{context=new AudioContext();}catch(cause){error=cause?.message||'Audio unavailable';return null;}}
+      context.addEventListener('statechange',()=>{
+        if(context.state==='running'){
+          unlocked=true;
+          if(active&&!document.hidden)begin(generation);
+        }
+      });
     }
     return context;
+  }
+  function clearRetry(){clearTimeout(retryTimer);retryTimer=0;}
+  function retryPlayback(run){
+    if(!active||run!==generation||retryTimer||document.hidden)return;
+    const delay=Math.min(15000,800*Math.pow(2,Math.min(retryCount++,5)));
+    retryTimer=setTimeout(()=>{retryTimer=0;if(active&&run===generation)play();},delay);
+  }
+  async function readBytes(url){
+    if(byteCache.has(url))return byteCache.get(url);
+    let failure;
+    for(let attempt=0;attempt<2;attempt++){
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),10000);
+      try{
+        loadAttempts++;
+        const response=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
+        if(!response.ok)throw new Error(`Music unavailable (${response.status})`);
+        const data=await response.arrayBuffer();
+        if(!data.byteLength)throw new Error('Music file is empty');
+        byteCache.set(url,data);return data;
+      }catch(cause){failure=cause;}
+      finally{clearTimeout(timer);}
+      if(attempt===0)await new Promise(resolve=>setTimeout(resolve,400));
+    }
+    throw failure;
   }
   function prepare(original){
     sourceDuration=original.duration;
@@ -72,9 +105,20 @@
     if(buffer)return Promise.resolve(buffer);
     if(loading)return loading;
     const ctx=ensureContext();if(!ctx)return Promise.reject(new Error(error));
-    loading=bytes.then(data=>ctx.decodeAudioData(data.slice(0))).then(decoded=>{
-      buffer=prepare(decoded);error='';return buffer;
-    }).catch(cause=>{loading=null;error=cause?.message||'Music unavailable';throw cause;});
+    // Failed requests are never cached. The PCM source also works on browsers
+    // whose installed codecs cannot decode AAC in an MP4 container.
+    loading=(async()=>{
+      let failure;
+      for(const candidate of sources){
+        try{
+          const data=await readBytes(candidate);
+          const decoded=await ctx.decodeAudioData(data.slice(0));
+          buffer=prepare(decoded);src=candidate;error='';retryCount=0;return buffer;
+        }catch(cause){failure=cause;}
+      }
+      throw failure||new Error('Music unavailable');
+    })().catch(cause=>{error=cause?.message||'Music unavailable';throw cause;})
+      .finally(()=>{loading=null;});
     return loading;
   }
   function elapsed(){return source&&context?Math.max(0,Math.min(context.currentTime,sourceStopAt)-sourceAt):stoppedElapsed;}
@@ -109,7 +153,7 @@
       stoppedElapsed=elapsed();source=null;current.disconnect();envelope?.disconnect();journeyGain?.disconnect();
       envelope=null;journeyGain=null;
     };
-    source.start(sourceAt);error='';
+    source.start(sourceAt);error='';clearRetry();retryCount=0;unlocked=true;
   }
   function play(){
     if(!active||document.hidden)return;
@@ -117,18 +161,22 @@
     const run=generation;
     const resumed=ctx.state==='running'?Promise.resolve():ctx.resume();
     Promise.all([resumed,load()]).then(()=>{if(active&&run===generation)begin(run);})
-      .catch(cause=>{if(active&&run===generation)error=cause?.message||'Music playback unavailable';});
+      .catch(cause=>{if(active&&run===generation){error=cause?.message||'Music playback unavailable';retryPlayback(run);}});
   }
   function unlock(){
     const ctx=ensureContext();if(!ctx)return Promise.resolve(false);
     // Resume synchronously in the opening gesture; decode can complete later.
     const resumed=ctx.state==='running'?Promise.resolve():ctx.resume();
+    // iOS Safari needs a source started within the trusted gesture as well as
+    // resume(); this silent, one-sample source never overlaps the music.
+    try{const pulse=ctx.createBufferSource();pulse.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+      pulse.connect(ctx.destination);pulse.onended=()=>pulse.disconnect();pulse.start(0);}catch(_){}
     return Promise.all([resumed,load()]).then(()=>{unlocked=ctx.state==='running';return unlocked;})
       .catch(cause=>{error=cause?.message||'Music unavailable';return false;});
   }
   function start(seconds=3){
     if(active){play();return;}
-    generation++;disconnectSource();active=true;
+    generation++;clearRetry();disconnectSource();active=true;
     fadeIn=Math.max(0,Number(seconds)||0)/(window.ExperienceReplay?.rate?.()||1);
     maxProgress=0;journeyTarget=journeyFrom=1;fadeOutAt=null;stoppedElapsed=0;
     play();
@@ -147,7 +195,7 @@
     }
   }
   function stop(seconds=.2){
-    active=false;generation++;
+    active=false;generation++;clearRetry();
     if(!source)return;
     const ctx=context,duration=Math.max(0,Number(seconds)||0)/(window.ExperienceReplay?.rate?.()||1),now=ctx.currentTime;
     if(!duration||ctx.state!=='running'){disconnectSource();return;}
@@ -157,17 +205,21 @@
     try{source.stop(sourceStopAt+.01);}catch(_){}
   }
   function reset(){
-    active=false;generation++;disconnectSource();stoppedElapsed=0;sourceAt=0;sourceStopAt=Infinity;
+    active=false;generation++;clearRetry();disconnectSource();stoppedElapsed=0;sourceAt=0;sourceStopAt=Infinity;
     maxProgress=0;journeyTarget=journeyFrom=1;journeyAt=context?.currentTime||0;fadeOutAt=null;error='';
   }
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){if(context?.state==='running')context.suspend().catch(()=>{});}
+    if(document.hidden){clearRetry();if(context?.state==='running')context.suspend().catch(()=>{});}
     else if(active){if(source)context.resume().catch(()=>{});else play();}
   });
   // A mere focus change does not interrupt audible music. A stopped journey
   // never restarts when the user returns to the page or clicks a later scene.
   addEventListener('focus',()=>{if(active&&!document.hidden)play();});
+  addEventListener('online',()=>{if(active&&!document.hidden){clearRetry();play();}});
   for(const event of ['pointerdown','keydown'])addEventListener(event,()=>{
+    // Unlock while the opening click is still trusted, before the door's
+    // animation delays the call to start(). Retrying is safe after a failure.
+    if(!unlocked)unlock();
     if(active&&!document.hidden)play();
   },{capture:true});
   window.EntryMusic={start,stop,reset,unlock,setJourney,getState:()=>{
@@ -175,7 +227,7 @@
     return{active,paused:!source||context?.state!=='running'||context.currentTime>=sourceStopAt,
       loop:true,volume:envelopeLevel()*journeyLevel(),unlocked,currentTime:duration?time%duration:0,duration,
       elapsed:time,loopCount:duration?Math.floor(time/duration):0,src,error,engine:'WebAudio',
-      sourceDuration,trimStart,trimEnd,overlap,loopBoundaryStep,minLoopRms,journeyProgress:maxProgress,
+      sourceDuration,trimStart,trimEnd,overlap,loopBoundaryStep,minLoopRms,loadAttempts,retryPending:!!retryTimer,journeyProgress:maxProgress,
       journeyGain:journeyLevel(),journeyFadeStart,journeyFadeEnd,fadeInSeconds:fadeIn,ready:!!buffer,contextState:context?.state||'uninitialized'};
   }};
 })();

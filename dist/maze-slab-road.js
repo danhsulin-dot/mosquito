@@ -32,7 +32,7 @@ export function createSlabRoad(THREE, {sample, startDistance = 32, endDistance =
       const a = nodes[i - 1], b = nodes[i], t = (z - a[0]) / (b[0] - a[0]);
       return a[1] + (b[1] - a[1]) * t;
     }
-    return nodes.at(-1)[1];
+    return nodes[nodes.length-1][1];
   }
   function jointPoints(profile, left, right) {
     return [[left, joint(profile, left)], ...profile.nodes.filter(point => point[0] > left && point[0] < right), [right, joint(profile, right)]];
@@ -182,8 +182,8 @@ export function createSlabRoad(THREE, {sample, startDistance = 32, endDistance =
     const left = offset - width / 2, right = offset + width / 2;
     const frontPoints = jointPoints(profiles[i], left, right).map(([z, x]) => [-depth / 2 + x, z - offset]);
     const backPoints = jointPoints(profiles[i + 1], left, right).reverse().map(([z, x]) => [depth / 2 + x, z - offset]);
-    const rightMid = [(frontPoints.at(-1)[0] + backPoints[0][0]) / 2 + (noise(i + 410) - .5) * .10, right - offset - (.02 + .065 * noise(i + 420))];
-    const leftMid = [(frontPoints[0][0] + backPoints.at(-1)[0]) / 2 + (noise(i + 430) - .5) * .10, left - offset + (.02 + .065 * noise(i + 440))];
+    const rightMid = [(frontPoints[frontPoints.length-1][0] + backPoints[0][0]) / 2 + (noise(i + 410) - .5) * .10, right - offset - (.02 + .065 * noise(i + 420))];
+    const leftMid = [(frontPoints[0][0] + backPoints[backPoints.length-1][0]) / 2 + (noise(i + 430) - .5) * .10, left - offset + (.02 + .065 * noise(i + 440))];
     const outline = [...frontPoints, rightMid, ...backPoints, leftMid];
     const thickness = .09 + .06 * noise(i * 7 + 44);
     const pose = sample(last ? endDistance : distance), normal = pose.normal.clone().normalize();

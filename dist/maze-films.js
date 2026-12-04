@@ -1,5 +1,6 @@
-// Cache complete MP4s as Blob URLs before decoding. The static host serves
-// whole files but does not support the byte ranges requested by video.src.
+// Stream MP4s using the browser's range requests. Keep complete-file loading as
+// a fallback for hosts that do not support seeking, rather than blocking every
+// first visit on downloading all three films.
 export function createMazeFilms(viewport) {
   const clips = [
     {src:'./maze-water-film.mp4?v=141', duration:16.2},
@@ -15,7 +16,6 @@ export function createMazeFilms(viewport) {
   });
   const videos = clips.map(clip => {
     const video = document.createElement('video');
-    // No remote src: ordinary fetch succeeds where native range loading stalls.
     video.preload = 'metadata';
     video.playsInline = true;
     video.controls = false;
@@ -38,23 +38,67 @@ export function createMazeFilms(viewport) {
     return video;
   });
   viewport.prepend(layer);
-  const preparations=clips.map(()=>({prepared:false,loading:false,progress:0,error:'',bytes:0,totalBytes:0,url:null,promise:null}));
+  const preparations=clips.map(()=>({prepared:false,loading:false,progress:0,error:'',bytes:0,totalBytes:0,url:null,promise:null,mode:'none',attempts:0}));
   let downloadQueue=Promise.resolve(),preloadTask=null;
+  let disposed=false,sourceRecoveryRun=-1,sourceRecoveries=0;
+  const pendingLoads=new Set(),downloads=new Set();
 
   let index = -1, generation = 0, ended = false, waiting = false, error = '';
   let opacity = 0, wantedPlaying = false, resumeGeneration = -1;
   let observedTime = 0, lastAdvanceAt = performance.now();
-  let started=false,recovering=false,soundAllowed=globalThis.navigator?.userActivation?.hasBeenActive===true;
+  // Older browsers without userActivation still get an audible play attempt;
+  // their own autoplay policy can reject it and use the muted fallback below.
+  let started=false,recovering=false,soundAllowed=globalThis.navigator?.userActivation?.hasBeenActive!==false;
   const current = () => videos[index] || null;
   const clamp = value => Math.max(0, Math.min(1,value));
   const ease = value => {const t=clamp(value); return t*t*(3-2*t);};
   const hide = () => {opacity=0; layer.style.opacity='0';};
   const describeError = cause => cause?.message || '视频暂时无法播放';
 
+  function sourceReady(video) {
+    return video.readyState>=1 && video.videoWidth>0 && video.videoHeight>0 && !video.error;
+  }
+  function loadSource(clipIndex,src,mode) {
+    if(disposed)return Promise.reject(new Error('影像已关闭'));
+    const video=videos[clipIndex],prepared=preparations[clipIndex];
+    prepared.mode=mode;prepared.attempts++;
+    return new Promise((resolve,reject)=>{
+      let timeout,settled=false;
+      const cleanup=()=>{
+        clearTimeout(timeout);
+        pendingLoads.delete(cancel);
+        for(const type of ['loadedmetadata','loadeddata','canplay'])video.removeEventListener(type,check);
+        video.removeEventListener('error',failed);video.removeEventListener('progress',progress);
+      };
+      const finish=cause=>{
+        if(settled)return;settled=true;cleanup();
+        if(cause)reject(cause);else resolve(true);
+      };
+      const check=()=>{if(sourceReady(video))finish();};
+      const failed=()=>finish(new Error(video.error?.message||'视频暂时无法载入'));
+      const cancel=()=>finish(new Error('影像已关闭'));
+      const progress=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish(new Error('视频连接超时')),30000);check();};
+      for(const type of ['loadedmetadata','loadeddata','canplay'])video.addEventListener(type,check);
+      video.addEventListener('error',failed);video.addEventListener('progress',progress);
+      pendingLoads.add(cancel);
+      // Standby films need their headers, not a competing full download. The
+      // active film switches to auto buffering immediately before play().
+      video.preload=index===clipIndex&&wantedPlaying?'auto':'metadata';
+      progress();
+      try {video.src=src;video.load();check();}catch(cause){finish(cause);}
+    });
+  }
+  function nativeURL(clipIndex,retry=false) {
+    const url=new URL(clips[clipIndex].src,import.meta.url);
+    if(retry)url.searchParams.set('retry',Date.now().toString(36));
+    return url.href;
+  }
+
   async function download(clipIndex) {
     const prepared=preparations[clipIndex];
     if(prepared.prepared)return true;
     const controller=new AbortController();
+    downloads.add(controller);
     let timeout;
     const noteProgress=()=>{clearTimeout(timeout);timeout=setTimeout(()=>controller.abort(),45000);};
     noteProgress();
@@ -77,26 +121,41 @@ export function createMazeFilms(viewport) {
       if(!blob.size)throw new Error('视频文件为空');
       if(prepared.totalBytes&&blob.size<prepared.totalBytes)throw new Error('视频文件未完整载入');
       const url=URL.createObjectURL(new Blob([blob],{type:'video/mp4'}));
-      const video=videos[clipIndex];
-      try {video.src=url;video.preload='auto';video.load();}
+      try {await loadSource(clipIndex,url,'blob');}
       catch(cause) {URL.revokeObjectURL(url);throw cause;}
+      if(prepared.url)URL.revokeObjectURL(prepared.url);
       prepared.url=url;prepared.prepared=true;prepared.bytes=blob.size;
       prepared.totalBytes=blob.size;prepared.progress=1;prepared.error='';return true;
     } catch(cause) {
       prepared.error=controller.signal.aborted?'视频载入超时，请重试':describeError(cause);
       prepared.progress=0;return false;
-    } finally {clearTimeout(timeout);prepared.loading=false;}
+    } finally {clearTimeout(timeout);downloads.delete(controller);}
+  }
+  async function prepareSource(clipIndex) {
+    const prepared=preparations[clipIndex];
+    // Transient connection failures and negative cached responses must not
+    // permanently poison a chapter for the rest of the visit.
+    for(let attempt=0;attempt<2;attempt++) {
+      if(disposed)return false;
+      try {
+        await loadSource(clipIndex,nativeURL(clipIndex,prepared.attempts>0),'native');
+        if(prepared.url){URL.revokeObjectURL(prepared.url);prepared.url=null;}
+        prepared.prepared=true;prepared.error='';prepared.progress=1;return true;
+      } catch(cause) {prepared.error=describeError(cause);}
+    }
+    if(disposed)return false;
+    const task=downloadQueue.then(()=>download(clipIndex),()=>download(clipIndex));
+    downloadQueue=task.then(()=>undefined,()=>undefined);
+    return task;
   }
   function prepare(clipIndex) {
-    if(!Number.isInteger(clipIndex)||!preparations[clipIndex])return Promise.resolve(false);
+    if(disposed||!Number.isInteger(clipIndex)||!preparations[clipIndex])return Promise.resolve(false);
     const prepared=preparations[clipIndex];
-    if(prepared.prepared)return Promise.resolve(true);
+    if(prepared.prepared&&sourceReady(videos[clipIndex]))return Promise.resolve(true);
     if(prepared.promise)return prepared.promise;
     prepared.loading=true;prepared.error='';prepared.progress=0;prepared.bytes=0;
-    // Direct chapter entry shares the same queue; two large downloads never compete.
-    const task=downloadQueue.then(()=>download(clipIndex),()=>download(clipIndex));
-    prepared.promise=task.finally(()=>{prepared.promise=null;});
-    downloadQueue=prepared.promise.then(()=>undefined,()=>undefined);
+    prepared.prepared=false;
+    prepared.promise=prepareSource(clipIndex).finally(()=>{prepared.promise=null;prepared.loading=false;});
     return prepared.promise;
   }
 
@@ -125,7 +184,9 @@ export function createMazeFilms(viewport) {
     });
     video.addEventListener('error', () => {
       if(video!==current())return;
-      fail(new Error(video.error?.message || '视频暂时无法载入'));
+      // The loader owns errors during preparation and tries the alternate
+      // source before surfacing an error to the journey.
+      if(!preparations[index]?.loading&&started)recoverSource(video,generation);
     });
     video.addEventListener('pause',()=>{
       if(video!==current()||!video.paused||!preparations[index]?.prepared)return;
@@ -154,13 +215,20 @@ export function createMazeFilms(viewport) {
   }
 
   async function playWithFallback(video,run) {
+    const play=()=>{
+      let timer;
+      return Promise.race([
+        Promise.resolve(video.play()),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('视频连接暂时中断')),30000);})
+      ]).finally(()=>clearTimeout(timer));
+    };
     try {
-      await video.play();
+      await play();
     } catch(cause) {
       if(run!==generation || video!==current())return false;
-      if(cause?.name!=='NotAllowedError')return fail(cause,run);
+      if(cause?.name!=='NotAllowedError')return sourceRecoveryRun===run?fail(cause,run):recoverSource(video,run);
       video.muted=true;
-      try {await video.play();}
+      try {await play();}
       catch(fallbackCause) {if(run!==generation||video!==current())return false;return fail(fallbackCause,run);}
     }
     if(run!==generation || video!==current())return false;
@@ -181,12 +249,28 @@ export function createMazeFilms(viewport) {
     recovering=true;video.muted=true;waiting=true;
     playWithFallback(video,run).finally(()=>{if(run===generation)recovering=false;});
   }
+  async function recoverSource(video,run=generation) {
+    if(disposed||run!==generation||video!==current()||sourceRecoveryRun===run||!wantedPlaying||ended)return false;
+    if(sourceRecoveries>=2)return fail(new Error(video.error?.message||'视频连接中断，请重试'),run);
+    sourceRecoveries++;sourceRecoveryRun=run;waiting=true;
+    const clipIndex=index,at=video.currentTime;
+    preparations[clipIndex].prepared=false;
+    try {
+      const ok=await prepare(clipIndex);
+      if(run!==generation||video!==current()||disposed)return false;
+      if(!ok)return fail(new Error(preparations[clipIndex].error||'视频暂时无法载入'),run);
+      try {video.currentTime=Math.min(at,Math.max(0,video.duration-.05));}catch(_){}
+      lastAdvanceAt=performance.now();
+      return document.hidden?true:playWithFallback(video,run);
+    } finally {if(sourceRecoveryRun===run)sourceRecoveryRun=-1;}
+  }
 
   async function begin(nextIndex) {
     if(!Number.isInteger(nextIndex) || !videos[nextIndex])return false;
     reset();
     const run=generation;
     index=nextIndex; ended=false; waiting=true; error=''; wantedPlaying=true;
+    sourceRecoveries=0;
     observedTime=0; lastAdvanceAt=performance.now();
     const video=current();
     const prepared=await prepare(nextIndex);
@@ -211,6 +295,7 @@ export function createMazeFilms(viewport) {
     generation++; index=-1; ended=false; waiting=false; error='';
     wantedPlaying=false; resumeGeneration=-1; observedTime=0;
     started=false;recovering=false;
+    sourceRecoveryRun=-1;sourceRecoveries=0;
     lastAdvanceAt=performance.now(); hide(); layer.style.visibility='hidden';
     for(const video of videos) {
       video.pause();
@@ -233,9 +318,9 @@ export function createMazeFilms(viewport) {
       networkState:video?.networkState || 0,
       videoWidth:video?.videoWidth || 0, videoHeight:video?.videoHeight || 0,
       source:clips[index]?.src || null,
-      blobSource:!!prepared?.url,prepared:prepared?.prepared||false,loading:prepared?.loading||false,
+      blobSource:prepared?.mode==='blob',sourceMode:prepared?.mode||'none',prepared:prepared?.prepared||false,loading:prepared?.loading||false,
       preparationError:prepared?.error||'',
-      preparations:preparations.map(({prepared,loading,progress,error,bytes,totalBytes})=>({prepared,loading,progress,error,bytes,totalBytes})),
+      preparations:preparations.map(({prepared,loading,progress,error,bytes,totalBytes,mode,attempts})=>({prepared,loading,progress,error,bytes,totalBytes,mode,attempts})),
       pausedByVisibility:resumeGeneration===generation
     };
   }
@@ -248,7 +333,7 @@ export function createMazeFilms(viewport) {
       if(video.currentTime>observedTime+.001) {
         observedTime=video.currentTime;lastAdvanceAt=performance.now();waiting=false;started=true;
       } else if(started&&performance.now()-lastAdvanceAt>20000) {
-        fail(new Error('视频播放暂时中断，请重试'));
+        recoverSource(video,generation);
       }
       if(video.paused&&!video.seeking)recoverMuted(video,generation);
     }
@@ -260,7 +345,7 @@ export function createMazeFilms(viewport) {
     return getState();
   }
 
-  document.addEventListener('visibilitychange', () => {
+  function visibilityChanged() {
     const video=current();
     if(!video || !wantedPlaying || ended || error)return;
     if(document.hidden) {
@@ -270,9 +355,24 @@ export function createMazeFilms(viewport) {
       resumeGeneration=-1;
       if(preparations[index]?.prepared) {waiting=true;lastAdvanceAt=performance.now();playWithFallback(video,generation);}
     }
-  });
+  }
+  function dispose() {
+    if(disposed)return;
+    disposed=true;reset();
+    document.removeEventListener('visibilitychange',visibilityChanged);
+    document.removeEventListener('pointerdown',unlockAudio,true);
+    document.removeEventListener('keydown',unlockAudio,true);
+    for(const cancel of [...pendingLoads])cancel();
+    for(const controller of downloads)controller.abort();
+    for(let i=0;i<videos.length;i++) {
+      videos[i].removeAttribute('src');videos[i].load();
+      if(preparations[i].url)URL.revokeObjectURL(preparations[i].url);
+    }
+    layer.remove();
+  }
 
+  document.addEventListener('visibilitychange',visibilityChanged);
   document.addEventListener('pointerdown',unlockAudio,{capture:true,passive:true});
   document.addEventListener('keydown',unlockAudio,{capture:true});
-  return {model:layer, videos, prepare, preload, begin, update, reset, getState, unlockAudio};
+  return {model:layer, videos, prepare, preload, begin, update, reset, dispose, getState, unlockAudio};
 }

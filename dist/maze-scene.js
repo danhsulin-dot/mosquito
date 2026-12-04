@@ -10,7 +10,7 @@
   let renderer,scene,camera,cameraTarget,model,spinRoot,spinCarrier,spinAxis;
   let marble,marbleRadius,reflection,planeNormal,motion;
   let landscape,gate,arrivalCamera,water,waterFlow,slabRoad,setRailReveal,setWaterContact;
-  let films,journey,autoplay=false;
+  let films,journey,autoplay=false,engineLoad=null,contextLost=false,loadStage='idle';
   let endingTexture,endingHoldTexture,endingHoldPromise,videoBinding=null,endingComplete=false;
   let ballWaterContact=0,ballWaterLine=0;
   let waterLength=0,railLength=0,arrivalBlend=0;
@@ -26,6 +26,64 @@
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const ease=n=>{const p=clamp(n,0,1);return p*p*(3-2*p);};
   const watchDistance=3.8;
+  // One same-origin file avoids a failed nested ES module request poisoning
+  // every retry for the rest of the browser session.
+  function loadEngine() {
+    if(window.MazeEngine)return Promise.resolve(window.MazeEngine);
+    if(engineLoad)return engineLoad;
+    engineLoad=(async()=>{
+      let failure;
+      for(let attempt=0;attempt<3;attempt++){
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*600));
+        try {
+          await new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            let timer;
+            const finish=cause=>{clearTimeout(timer);script.onload=script.onerror=null;
+              if(cause){script.remove();reject(cause);}else resolve();};
+            script.src='maze-engine.js?v=150'+(attempt?'&retry='+Date.now():'');
+            script.async=true;
+            script.onload=()=>finish(window.MazeEngine?null:new Error('小球资源未完整载入'));
+            script.onerror=()=>finish(new Error('小球资源下载中断'));
+            timer=setTimeout(()=>finish(new Error('小球资源载入超时')),30000);
+            document.head.append(script);
+          });
+          return window.MazeEngine;
+        }catch(cause){failure=cause;}
+      }
+      throw failure;
+    })().catch(cause=>{engineLoad=null;throw cause;});
+    return engineLoad;
+  }
+  function releaseEngine() {
+    cancelAnimationFrame(frame);frame=0;
+    journey?.stop();journey?.dispose?.();films?.dispose?.();
+    const resources=new Set();
+    scene?.traverse(object=>{
+      if(object.geometry)resources.add(object.geometry);
+      for(const material of [].concat(object.material||[])){
+        resources.add(material);
+        for(const value of Object.values(material))if(value?.isTexture)resources.add(value);
+        for(const uniform of Object.values(material.uniforms||{}))if(uniform.value?.isTexture)resources.add(uniform.value);
+      }
+    });
+    if(endingTexture)resources.add(endingTexture);
+    if(endingHoldTexture)resources.add(endingHoldTexture);
+    for(const resource of resources)resource.dispose?.();
+    renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();
+    renderer=scene=camera=engine=films=journey=endingTexture=endingHoldTexture=null;
+    motion=landscape=water=waterFlow=slabRoad=marble=reflection=model=spinRoot=spinCarrier=null;
+    setRailReveal=setWaterContact=null;track=[];lengths=[];trackLength=0;
+    ready=false;contextLost=false;promise=null;
+  }
+  function makeRenderer(THREE) {
+    let failure;
+    for(const antialias of [true,false]){
+      try{return new THREE.WebGLRenderer({antialias,alpha:true,powerPreference:'default'});}
+      catch(cause){failure=cause;}
+    }
+    throw failure;
+  }
   function fit() {
     if(!engine)return;
     const width=Math.max(1,viewport.clientWidth),height=Math.max(1,viewport.clientHeight);
@@ -91,21 +149,32 @@
   async function preload() {
     if(promise)return promise;
     promise=(async()=>{
-      const THREE=await import('three');
-      const [{createRailMotion},{createLuminousRail},{createMazeLandscape},{createMazeGate},{createMazeWater},{createWaterFlow},{createSlabRoad},{createMazeFilms},{createMazeJourney}]=await Promise.all([
-        import('./maze-motion.js?v=129'),import('./maze-luminous.js?v=140'),
-        import('./maze-landscape.js?v=146'),import('./maze-gate.js?v=139'),import('./maze-water.js?v=128'),import('./maze-water-flow.js?v=144'),import('./maze-slab-road.js?v=144'),
-        import('./maze-films.js?v=147'),import('./maze-journey.js?v=147')]);
-      renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
+      loadStage='resources';
+      const {THREE,createRailMotion,createLuminousRail,createMazeLandscape,createMazeGate,createMazeWater,createWaterFlow,createSlabRoad,createMazeFilms,createMazeJourney}=await loadEngine();
+      loadStage='graphics';renderer=makeRenderer(THREE);
       renderer.setClearColor(0x000000,0);
       renderer.domElement.setAttribute('aria-label','跟随小球穿过石板路与粒子');
       renderer.domElement.setAttribute('role','img');
       viewport.replaceChildren(renderer.domElement);
       viewport.style.isolation='isolate';
       renderer.domElement.style.position='relative';renderer.domElement.style.zIndex='1';
+      const canvas=renderer.domElement;
+      canvas.addEventListener('webglcontextlost',()=>{
+        if(renderer?.domElement!==canvas)return;
+        contextLost=true;cancelAnimationFrame(frame);frame=0;
+        if(active){loading.hidden=false;loading.textContent='正在恢复画面…';}
+      });
+      canvas.addEventListener('webglcontextrestored',()=>{
+        if(renderer?.domElement!==canvas)return;
+        contextLost=false;
+        if(active&&ready){fit();lastTime=0;loading.hidden=true;frame=requestAnimationFrame(render);}
+      });
+      loadStage='scene';
       films=createMazeFilms(viewport);
+      const preparedRenderer=renderer,preparedFilms=films;
       const primeEndingTexture=()=>{
-        const video=films.videos[2];if(video.readyState<2||endingTexture)return;
+        if(renderer!==preparedRenderer)return;
+        const video=preparedFilms.videos[2];if(video.readyState<2||endingTexture)return;
         endingTexture=new THREE.VideoTexture(video);endingTexture.colorSpace=THREE.NoColorSpace;
         endingTexture.minFilter=endingTexture.magFilter=THREE.LinearFilter;endingTexture.generateMipmaps=false;
         endingTexture.needsUpdate=true;renderer.initTexture(endingTexture);
@@ -113,6 +182,7 @@
       films.videos[2].addEventListener('loadeddata',primeEndingTexture,{once:true});
       films.preload(['particles','ending'].includes(entryMode)?2:['tail','cubes','slabs'].includes(entryMode)?1:0);
       endingHoldPromise=new THREE.TextureLoader().loadAsync('./maze-ending-hold.jpg?v=143').then(texture=>{
+        if(renderer!==preparedRenderer){texture.dispose();return null;}
         texture.colorSpace=THREE.NoColorSpace;endingHoldTexture=texture;return texture;
       }).catch(()=>null);
       scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(touch?65:61,1,.025,1000);
@@ -127,7 +197,7 @@
       marble.material.transparent=true;
       lengths=[0];
       for(let i=1;i<track.length;i++)lengths.push(lengths[i-1]+track[i].position.distanceTo(track[i-1].position));
-      trackLength=lengths.at(-1);
+      trackLength=lengths[lengths.length-1];
       railLength=trackLength-waterLength;
       motion=createRailMotion(trackLength,[],{continuous:true,waterLength});
       journey=createMazeJourney({motion,films,slabStart,waterLength,trackLength});
@@ -145,9 +215,11 @@
       engine=THREE;
       fit();
       followBall(pose(0));
+      loadStage='warming';
       await landscape.warmup(renderer,camera,{extraModels:[slabRoad.model]});
-      ready=true;error='';return true;
-    })().catch(cause=>{error=cause?.message||'轨道载入失败';promise=null;throw cause;});
+      if(contextLost)throw new Error('浏览器的图形画面暂时中断');
+      ready=true;error='';loadStage='ready';return true;
+    })().catch(cause=>{error=cause?.message||'轨道载入失败';releaseEngine();throw cause;});
     return promise;
   }
   function screenPoint(position) {
@@ -313,7 +385,7 @@
   }
   function render(nowMs) {
     nowMs=storyNow(nowMs);
-    if(!active||!ready)return;
+    if(!active||!ready||contextLost)return;
     const now=nowMs/1000,elapsed=lastTime?now-lastTime:0;
     const dt=Math.min(.06*(autoplay?(window.ExperienceReplay?.rate?.()||1):1),elapsed);lastTime=now;
     spinAngle=0;
@@ -387,9 +459,12 @@
       // Begin the fall after the first shader compilation has finished.
       arrivalAt=storyNow()/1000;
       frame=requestAnimationFrame(render);
-    } catch(_) {
+    } catch(cause) {
       if(!active||run!==token)return;
-      loading.textContent='轨道暂时无法载入，请重试。';retry.hidden=false;next.hidden=false;
+      error=cause?.message||'轨道载入失败';
+      console.error('Small-ball scene failed at '+loadStage,cause);
+      releaseEngine();
+      loading.hidden=false;loading.textContent='轨道暂时无法载入，请重试。';retry.hidden=false;next.hidden=false;
       next.textContent='继续';next.disabled=false;
     }
   }
@@ -425,8 +500,8 @@
     freeze(){cancelAnimationFrame(frame);frame=0;if(motion)motion.state.velocity=0;},
     getState:()=>{
     const state=motion?.state,world=ready?marble.getWorldPosition(new engine.Vector3()):null;
-    const onRail=state&&['start','rolling','checkpoint','finish'].includes(state.mode);
-    return {active,ready,error,mode:state?.mode,entryMode,autoplay,
+    const onRail=ready&&world&&state&&['start','rolling','checkpoint','finish'].includes(state.mode);
+    return {active,ready,error,loadStage,contextLost,mode:state?.mode,entryMode,autoplay,
       viewMode:endingComplete?'final-image':'follow-ball',endingComplete,gateVisible:false,
       camera:camera?.position.toArray(),target:cameraTarget?.toArray(),
       whiteOpacity,gatePosition:ready?gate.center.clone().applyMatrix4(spinCarrier.matrixWorld).toArray():null,

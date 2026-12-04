@@ -41,7 +41,7 @@
             let timer;
             const finish=cause=>{clearTimeout(timer);script.onload=script.onerror=null;
               if(cause){script.remove();reject(cause);}else resolve();};
-            script.src='maze-engine.js?v=150'+(attempt?'&retry='+Date.now():'');
+            script.src='maze-engine.js?v=151'+(attempt?'&retry='+Date.now():'');
             script.async=true;
             script.onload=()=>finish(window.MazeEngine?null:new Error('小球资源未完整载入'));
             script.onerror=()=>finish(new Error('小球资源下载中断'));

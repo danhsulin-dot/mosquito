@@ -136,7 +136,8 @@ export function createMazeJourney({motion,films,slabStart=32,waterLength=50,trac
         retryManually(index,now);
       } else {
         waitSeconds=media.waiting&&!media.loading?waitSeconds+dt:0;
-        if(waitSeconds>30) {films.reset();retryManually(index,now);}
+        // The media loader owns stalls and alternate sources. Resetting here
+        // would discard data that a slower connection is still receiving.
       }
       return;
     }

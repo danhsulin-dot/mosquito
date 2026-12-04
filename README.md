@@ -23,8 +23,11 @@ automatic retries. After changing any `dist/maze-*.js` factory, regenerate it
 with `python scripts/build-maze-engine.py` before publishing. This build uses
 only Python's standard library; the existing bundle is ready to serve.
 
-Videos stream using native HTTP byte ranges, with a complete-file fallback for
-hosts without range support. The introductory music has AAC and PCM WAV sources.
+Videos stream using native HTTP byte ranges. Web versions retain the original
+1080p frame size, timing and AAC soundtrack, with lighter 720p alternatives for
+slow connections. The source films are retained separately. Complete-file
+loading is a final fallback for hosts without range support. The introductory
+music has AAC and PCM WAV sources.
 
 ## Included dependencies
 

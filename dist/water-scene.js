@@ -81,12 +81,12 @@
   function setPhase(next) {
     if (phase === next) return;
     phase = next; stage.dataset.waterPhase = phase;
-    hint.textContent = phase === 'ripples' ? '轻点水面' : phase === 'emerging' || phase === 'flying'
-      ? (touchInput ? '向上滑动 · 靠近它' : '向下滚动 · 靠近它')
-      : phase === 'clouds' ? (touchInput ? '上下滑动 · 穿过云层' : '滚轮前后穿梭 · 移动鼠标引导') : '';
+    hint.textContent = phase === 'ripples' ? 'Tap the water' : phase === 'emerging' || phase === 'flying'
+      ? (touchInput ? 'Swipe up to move closer' : 'Scroll down to move closer')
+      : phase === 'clouds' ? (touchInput ? 'Swipe up or down to travel through the clouds' : 'Scroll to travel · Move the mouse to steer') : '';
     stage.classList.toggle('is-birthing', ['emerging', 'flying'].includes(phase));
     stage.classList.toggle('is-clouds', ['clouds', 'black', 'hunt', 'question', 'leaving'].includes(phase));
-    stage.setAttribute('aria-label', hint.textContent || '夜晚');
+    stage.setAttribute('aria-label', hint.textContent || 'Night');
   }
   function render(now) {
     if (!active || phase === 'hunt') return;

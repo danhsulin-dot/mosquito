@@ -373,6 +373,18 @@ function createParticleFilm(THREE,{uniforms,routeShader,routeStart,routeEnd,mobi
       varying float particleAlpha;
       varying vec2 particleUv;
       void main() {
+        float gathering=smoothstep(0.0,1.0,clamp((videoAssemble-seed.z*0.16)/0.84,0.0,1.0));
+        float coverage=mix(2.85,2.12,smoothstep(0.45,0.90,videoAssemble))
+          *max(filmViewport.x/imageGrid.x,filmViewport.y/imageGrid.y);
+        // Settled grains no longer need the moving-volume equations. Their
+        // jittered targets and colour sampling remain exactly the same.
+        if(gathering>=0.99999) {
+          particleUv=imageTarget;
+          gl_Position=vec4(imageTarget*2.0-1.0,0.0,1.0);
+          particleAlpha=sceneOpacity*videoOpacity;
+          gl_PointSize=pixelRatio*coverage;
+          return;
+        }
         float late=step(0.45,seed.x);
         float beginning=mix(routeStart,routeEnd-52.0,late);
         float range=max(0.001,routeEnd+1.65-beginning);
@@ -388,7 +400,6 @@ function createParticleFilm(THREE,{uniforms,routeShader,routeStart,routeEnd,mobi
         vec4 view=modelViewMatrix*vec4(p,1.0);
         vec4 projected=projectionMatrix*view;
         float depth=-view.z;
-        float gathering=smoothstep(0.0,1.0,clamp((videoAssemble-seed.z*0.16)/0.84,0.0,1.0));
         vec2 projectedUv=projected.xy/max(0.025,projected.w)*0.5+0.5;
         vec2 origin=clamp(projectedUv,vec2(-0.8),vec2(1.8));
         particleUv=mix(projectedUv,imageTarget,gathering);
@@ -406,7 +417,6 @@ function createParticleFilm(THREE,{uniforms,routeShader,routeStart,routeEnd,mobi
         particleAlpha*=mix(flowAlpha,1.0,gathering);
         float movingSize=clamp(1.02+seed.y*0.72+1.60/max(2.0,depth),1.15,2.6);
         movingSize*=1.0+videoDefinition*0.38;
-        float coverage=2.85*max(filmViewport.x/imageGrid.x,filmViewport.y/imageGrid.y);
         gl_PointSize=pixelRatio*mix(movingSize,coverage,gathering);
       }
     `,
@@ -720,7 +730,7 @@ function createMazeLandscape(THREE,track,{direct=false}={}) {
     uniforms.videoEnabled.value=texture?1:0;
     uniforms.videoAspect.value=Number.isFinite(aspect)&&aspect>0?aspect:16/9;
   }
-  function updateVideo({time=0,assemble=0,clarity=0,definition=0,opacity=1,viewport=[innerWidth,innerHeight]}={}) {
+  function updateVideo({time=0,assemble=0,clarity=0,definition=0,opacity=1,viewport=[innerWidth,innerHeight],pixelRatio=Math.min(devicePixelRatio||1,2)}={}) {
     filmTime=Number.isFinite(time)?time:0;
     uniforms.videoAssemble.value=Math.max(0,Math.min(1,assemble));
     uniforms.videoClarity.value=Math.max(0,Math.min(1,clarity));
@@ -735,8 +745,11 @@ function createMazeLandscape(THREE,track,{direct=false}={}) {
     const cropWidth=Math.min(1,screenAspect/uniforms.videoAspect.value);
     const focus=Math.max(cropWidth/2,Math.min(1-cropWidth/2,.5+.26*softness*gather));
     uniforms.videoFocus.value.set(focus,.5);
-    uniforms.pixelRatio.value=Math.min(devicePixelRatio||1,2);
+    uniforms.pixelRatio.value=pixelRatio;
     film.update({assemble,clarity,definition,opacity,viewport});
+    // Their shader alpha is already zero here; stop submitting the invisible
+    // flowing field once the image has gathered.
+    if(uniforms.videoEnabled.value>.5&&uniforms.videoAssemble.value>=.85){tide.visible=false;rays.visible=false;}
   }
   function clearVideo() {
     uniforms.videoEnabled.value=0;uniforms.videoTexture.value=null;
@@ -1779,7 +1792,7 @@ function createMazeFilms(viewport) {
   const connection=globalThis.navigator?.connection;
   const preferLite=!!connection?.saveData||(Number.isFinite(connection?.downlink)&&connection.downlink<2);
   const preparations=clips.map(()=>({prepared:false,loading:false,progress:0,error:'',bytes:0,totalBytes:0,url:null,promise:null,mode:'none',attempts:0,quality:preferLite?'lite':'web'}));
-  let downloadQueue=Promise.resolve(),preloadTask=null;
+  let downloadQueue=Promise.resolve(),preloadTask=null,assembledFrame=false;
   let disposed=false,sourceRecoveryRun=-1,sourceRecoveries=0;
   const pendingLoads=new Set(),downloads=new Set();
 
@@ -1795,13 +1808,13 @@ function createMazeFilms(viewport) {
   const clamp = value => Math.max(0, Math.min(1,value));
   const ease = value => {const t=clamp(value); return t*t*(3-2*t);};
   const hide = () => {opacity=0; layer.style.opacity='0';};
-  const describeError = cause => cause?.message || '视频暂时无法播放';
+  const describeError = cause => cause?.message || 'Video unavailable. Please try again.';
 
   function sourceReady(video) {
     return video.readyState>=1 && video.videoWidth>0 && video.videoHeight>0 && !video.error;
   }
   function loadSource(clipIndex,src,mode) {
-    if(disposed)return Promise.reject(new Error('影像已关闭'));
+    if(disposed)return Promise.reject(new Error('Video player closed'));
     const video=videos[clipIndex],prepared=preparations[clipIndex];
     prepared.mode=mode;prepared.attempts++;
     return new Promise((resolve,reject)=>{
@@ -1817,9 +1830,9 @@ function createMazeFilms(viewport) {
         if(cause)reject(cause);else resolve(true);
       };
       const check=()=>{if(sourceReady(video))finish();};
-      const failed=()=>finish(new Error(video.error?.message||'视频暂时无法载入'));
-      const cancel=()=>finish(new Error('影像已关闭'));
-      const progress=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish(new Error('视频连接超时')),30000);check();};
+      const failed=()=>finish(new Error(video.error?.message||'Could not load the video.'));
+      const cancel=()=>finish(new Error('Video player closed'));
+      const progress=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish(new Error('Video connection timed out.')),30000);check();};
       for(const type of ['loadedmetadata','loadeddata','canplay'])video.addEventListener(type,check);
       video.addEventListener('error',failed);video.addEventListener('progress',progress);
       pendingLoads.add(cancel);
@@ -1846,8 +1859,8 @@ function createMazeFilms(viewport) {
     noteProgress();
     try {
       const response=await fetch(nativeURL(clipIndex),{credentials:'same-origin',signal:controller.signal});
-      if(!response.ok)throw new Error('视频载入失败（'+response.status+'）');
-      if((response.headers.get('content-type')||'').includes('text/html'))throw new Error('视频地址未返回影像文件');
+      if(!response.ok)throw new Error('Could not load the video ('+response.status+').');
+      if((response.headers.get('content-type')||'').includes('text/html'))throw new Error('The video source did not return a video file.');
       prepared.totalBytes=Number(response.headers.get('content-length'))||0;
       let blob;
       if(response.body?.getReader) {
@@ -1860,8 +1873,8 @@ function createMazeFilms(viewport) {
         }
         blob=new Blob(chunks,{type:'video/mp4'});
       } else blob=await response.blob();
-      if(!blob.size)throw new Error('视频文件为空');
-      if(prepared.totalBytes&&blob.size<prepared.totalBytes)throw new Error('视频文件未完整载入');
+      if(!blob.size)throw new Error('The video file is empty.');
+      if(prepared.totalBytes&&blob.size<prepared.totalBytes)throw new Error('The video did not finish downloading.');
       const url=URL.createObjectURL(new Blob([blob],{type:'video/mp4'}));
       try {await loadSource(clipIndex,url,'blob');}
       catch(cause) {URL.revokeObjectURL(url);throw cause;}
@@ -1869,7 +1882,7 @@ function createMazeFilms(viewport) {
       prepared.url=url;prepared.prepared=true;prepared.bytes=blob.size;
       prepared.totalBytes=blob.size;prepared.progress=1;prepared.error='';return true;
     } catch(cause) {
-      prepared.error=controller.signal.aborted?'视频载入超时，请重试':describeError(cause);
+      prepared.error=controller.signal.aborted?'Video loading timed out. Please try again.':describeError(cause);
       prepared.progress=0;return false;
     } finally {clearTimeout(timeout);downloads.delete(controller);}
   }
@@ -1970,9 +1983,9 @@ function createMazeFilms(viewport) {
           // A slow high-resolution connection gets one lower-bitrate attempt.
           // On the lightweight source, growing buffers are allowed to finish.
           if(preparations[index]?.quality==='web'&&now-advancedAt>9000)
-            reject(new Error('视频连接较慢，正在切换流畅版本'));
+            reject(new Error('Slow connection. Switching to a lighter video.'));
           else if(now-Math.max(advancedAt,bufferAt)>45000)
-            reject(new Error('视频连接暂时中断'));
+            reject(new Error('Video connection interrupted.'));
         },500);})
       ]).finally(()=>clearInterval(timer));
     };
@@ -2011,7 +2024,7 @@ function createMazeFilms(viewport) {
   }
   async function recoverSource(video,run=generation) {
     if(disposed||run!==generation||video!==current()||sourceRecoveryRun===run||!wantedPlaying||ended)return false;
-    if(sourceRecoveries>=2)return fail(new Error(video.error?.message||'视频连接中断，请重试'),run);
+    if(sourceRecoveries>=2)return fail(new Error(video.error?.message||'Video connection interrupted. Please try again.'),run);
     sourceRecoveries++;sourceRecoveryRun=run;waiting=true;
     const clipIndex=index,at=video.currentTime;
     const wasLite=preparations[clipIndex].quality==='lite';
@@ -2020,7 +2033,7 @@ function createMazeFilms(viewport) {
     const resume=async blobOnly=>{
       const ok=await prepare(clipIndex,blobOnly);
       if(run!==generation||video!==current()||disposed)return false;
-      if(!ok)throw new Error(preparations[clipIndex].error||'视频暂时无法载入');
+      if(!ok)throw new Error(preparations[clipIndex].error||'Could not load the video.');
       video.playbackRate=globalThis.ExperienceReplay?.rate?.()||1;video.preservesPitch=true;
       try {video.currentTime=Math.min(at,Math.max(0,video.duration-.05));}catch(_){}
       observedTime=at;observedBuffered=0;lastAdvanceAt=lastBufferAt=performance.now();
@@ -2049,7 +2062,7 @@ function createMazeFilms(viewport) {
     const video=current();
     const prepared=await prepare(nextIndex);
     if(run!==generation||video!==current())return false;
-    if(!prepared)return fail(new Error(preparations[nextIndex].error||'视频未载入，请重试'),run);
+    if(!prepared)return fail(new Error(preparations[nextIndex].error||'Could not load the video. Please try again.'),run);
     video.style.display=clips[nextIndex].particles?'none':'block';
     layer.style.visibility=clips[nextIndex].particles?'hidden':'visible';
     video.preload='auto'; video.muted=!soundAllowed;
@@ -2066,6 +2079,7 @@ function createMazeFilms(viewport) {
   }
 
   function reset() {
+    assembledFrame=false;layer.style.zIndex='0';
     generation++; index=-1; ended=false; waiting=false; error='';
     wantedPlaying=false; resumeGeneration=-1; observedTime=0;
     started=false;recovering=false;
@@ -2087,7 +2101,7 @@ function createMazeFilms(viewport) {
     return {
       active:index>=0, index, currentTime:video?.currentTime || 0, duration,
       playing:!!video && video.readyState>=2 && !video.paused && !video.ended && !document.hidden,
-      ended, waiting, error, opacity,
+      ended, waiting, error, opacity,assembledFrame,
       muted:video?.muted || false,
       readyState:video?.readyState || 0,
       networkState:video?.networkState || 0,
@@ -2129,7 +2143,7 @@ function createMazeFilms(viewport) {
     const state=getState();
     opacity=index===2?(error?0:ease(state.currentTime/1.25)):
       ended || error ? 0 : ease(state.currentTime/1.25)*ease((state.duration-state.currentTime)/1.4);
-    layer.style.opacity=index===2?'0':String(opacity);
+    layer.style.opacity=index===2?(assembledFrame?'1':'0'):String(opacity);
     video.volume=opacity;
     return getState();
   }
@@ -2163,7 +2177,17 @@ function createMazeFilms(viewport) {
   document.addEventListener('visibilitychange',visibilityChanged);
   document.addEventListener('pointerdown',unlockAudio,{capture:true,passive:true});
   document.addEventListener('keydown',unlockAudio,{capture:true});
-  return {model:layer, videos, prepare, preload, begin, update, reset, dispose, getState, unlockAudio};
+  function presentAssembledFrame(objectPosition='50% 50%') {
+    if(index!==2||!current()||current().readyState<2)return false;
+    assembledFrame=true;layer.style.zIndex='2';layer.style.visibility='visible';layer.style.opacity='1';
+    current().style.display='block';current().style.objectPosition=objectPosition;return true;
+  }
+  function finishEnding(){
+    if(index!==2)return;
+    ended=true;waiting=false;wantedPlaying=false;resumeGeneration=-1;
+    current()?.pause();assembledFrame=false;hide();layer.style.visibility='hidden';
+  }
+  return {model:layer, videos, prepare, preload, begin, update, reset, dispose, getState, unlockAudio,presentAssembledFrame,finishEnding};
 }
 
 return createMazeFilms;
@@ -2299,7 +2323,11 @@ function createMazeJourney({motion,films,slabStart=32,waterLength=50,trackLength
       motion.state.distance=Math.max(old,target);
       motion.state.velocity=dt>0?(motion.state.distance-old)/dt:0;
       motion.state.acceleration=0;motion.state.mode='rolling';motion.state.lastInputAt=now;
-      if(media.ended) {
+      // Some browsers decode the last frame but never dispatch ended after a
+      // slow GPU frame. The final video frame is sufficient to finish safely.
+      const lastFrameReady=index===2&&media.readyState>=2&&media.currentTime>=duration-1/30;
+      if(media.ended||lastFrameReady) {
+        if(index===2)films.finishEnding?.();
         motion.state.distance=index===0?26:index===1?47:endingDistance;
         if(index===1)motion.state.velocity=stoneExitSpeed(duration);
         handBack(index,now);

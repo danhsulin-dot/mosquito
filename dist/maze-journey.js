@@ -128,7 +128,11 @@ export function createMazeJourney({motion,films,slabStart=32,waterLength=50,trac
       motion.state.distance=Math.max(old,target);
       motion.state.velocity=dt>0?(motion.state.distance-old)/dt:0;
       motion.state.acceleration=0;motion.state.mode='rolling';motion.state.lastInputAt=now;
-      if(media.ended) {
+      // Some browsers decode the last frame but never dispatch ended after a
+      // slow GPU frame. The final video frame is sufficient to finish safely.
+      const lastFrameReady=index===2&&media.readyState>=2&&media.currentTime>=duration-1/30;
+      if(media.ended||lastFrameReady) {
+        if(index===2)films.finishEnding?.();
         motion.state.distance=index===0?26:index===1?47:endingDistance;
         if(index===1)motion.state.velocity=stoneExitSpeed(duration);
         handBack(index,now);

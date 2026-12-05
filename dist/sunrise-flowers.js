@@ -57,7 +57,7 @@
     if (fetching.has(index)) return fetching.get(index);
     const promise = fetch(manifest.atlases[index].url)
       .then(response => {
-        if (!response.ok) throw new Error('花朵画面载入失败');
+        if (!response.ok) throw new Error('Flower images could not load');
         return response.blob();
       })
       .then(blob => {
@@ -105,7 +105,7 @@
       })
       .catch(cause => {
         decoding.delete(index);
-        error = cause.message || '花朵画面载入失败';
+        error = cause.message || 'Flower images could not load';
         return false;
       });
     decoding.set(index, promise);
@@ -128,7 +128,7 @@
     if (!loadingManifest) {
       loadingManifest = fetch('handdrawn-flower-frames/manifest.json?v=99')
         .then(response => {
-          if (!response.ok) throw new Error('花朵画面信息载入失败');
+          if (!response.ok) throw new Error('Flower image data could not load');
           return response.json();
         })
         .then(data => { manifest = data; return data; })

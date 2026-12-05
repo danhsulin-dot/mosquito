@@ -59,7 +59,7 @@
         if (isNext) {
           glyph.type = 'button';
           glyph.disabled = true;
-          glyph.setAttribute('aria-label', '进入开门环节');
+          glyph.setAttribute('aria-label', 'Open the door');
           next = glyph;
         }
         const plates = [];

@@ -15,7 +15,7 @@
   const sourceFrame=time=>clamp(time*manifest.fps,0,manifest.frameCount-1);
   function getBlob(index){
     if(blobs.has(index))return Promise.resolve(blobs.get(index));if(fetching.has(index))return fetching.get(index);
-    const pending=fetch(manifest.atlases[index].url).then(r=>{if(!r.ok)throw new Error('画面载入失败');return r.blob();})
+    const pending=fetch(manifest.atlases[index].url).then(r=>{if(!r.ok)throw new Error('Images could not load');return r.blob();})
       .then(blob=>{blobs.set(index,blob);fetching.delete(index);return blob;}).catch(cause=>{fetching.delete(index);throw cause;});
     fetching.set(index,pending);return pending;
   }
@@ -30,7 +30,7 @@
     const pending=getBlob(index).then(blob=>createImageBitmap(blob,coarse?{resizeWidth:manifest.width*manifest.columns/2,
       resizeHeight:manifest.height*manifest.rows/2,resizeQuality:'high'}:{})).then(bitmap=>{
         decoded.set(index,{bitmap,used:++clock});decoding.delete(index);error='';trimCache();return true;
-      }).catch(cause=>{decoding.delete(index);error=cause?.message||'画面载入失败';return false;});
+      }).catch(cause=>{decoding.delete(index);error=cause?.message||'Images could not load';return false;});
     decoding.set(index,pending);return pending;
   }
   function warmCompressed(){
@@ -40,7 +40,7 @@
     Promise.all([worker(),worker(),worker()]).finally(()=>prewarming=false);
   }
   function preload(){
-    if(!manifestPromise)manifestPromise=fetch('sunrise-frames/manifest.json?v=97').then(r=>{if(!r.ok)throw new Error('画面信息载入失败');return r.json();})
+    if(!manifestPromise)manifestPromise=fetch('sunrise-frames/manifest.json?v=97').then(r=>{if(!r.ok)throw new Error('Image data could not load');return r.json();})
       .then(data=>manifest=data).catch(cause=>{manifestPromise=null;error=cause.message;throw cause;});
     return manifestPromise.then(async()=>{const loaded=await Promise.all([ensureAtlas(atlasFor(12*manifest.fps)),ensureAtlas(atlasFor(Math.ceil(baseEnd*manifest.fps))),window.SunriseFlowers.preload()]);
       ready=loaded.every(Boolean);warmCompressed();return ready;});

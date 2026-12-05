@@ -97,7 +97,7 @@ const doorMotes = Array.from({ length: 38 }, (_, index) => ({
   drift: index * 1.73
 }));
 const clockTimes = ['01:18', '02:07', '03:36', '05:41'];
-const names = ['微量输入', '拍打与干预', '两支箭', '反馈循环', '止息与余痕'];
+const names = ['A small stimulus', 'Swatting and intervention', 'Two arrows', 'Feedback loop', 'Stillness and afterimage'];
 const doorSoundDataPromise = fetch('door-creak.wav?v=18', { cache: 'force-cache' })
   .then(response => response.ok ? response.arrayBuffer() : null)
   .catch(() => null);
@@ -142,7 +142,7 @@ addEventListener('afterimage:rising-ink-complete', () => {
   resetOpeningTilt();
   setPhase('threshold');
   instruction.textContent = '';
-  announce('黑暗中出现一扇门');
+  announce('A door appears in the dark');
 });
 
 openingCover?.addEventListener('click', enterFromOpeningCover);
@@ -681,9 +681,9 @@ function completeEntrySequence(token) {
   stopMosquitoBuzz(.28);
   buzzQuietUntil = Infinity;
   marks.push({ x: .61, y: .57, age: storyNow(), size: 1 });
-  caption('#input-caption', '被吵醒时，皮肤上已有一个包。刺入已经过去，感觉现在才抵达。');
-  reflect('感受', '事件很短，身体的解释却刚刚开始。', 0);
-  instruction.textContent = '声音停了。点击，打开手电筒。';
+  caption('#input-caption', 'You wake to a bite on your skin. The puncture is over; the sensation has only just arrived.');
+  reflect('Sensation', 'The event was brief. The body is only beginning to interpret it.', 0);
+  instruction.textContent = 'The sound has stopped. Click to turn on the flashlight.';
 }
 
 function resetSwatScene(clearPrints = true) {
@@ -735,10 +735,10 @@ function revealSwatSwitch() {
     swatVisitorTimer = storyLater(() => {
       if (!isWaiting()) return;
       lightSwitch.disabled = false;
-      instruction.textContent = '点击开关。';
+      instruction.textContent = 'Click the switch.';
     }, reduced ? 60 : 1500);
   }, 1000);
-  announce('开关正在出现');
+  announce('The switch is appearing');
 }
 
 function beginSwatScene() {
@@ -785,8 +785,8 @@ function beginHuntScene() {
   const now = storyNow();
   buzzQuietUntil = now + 180;
   buzzPhrase = { starts: 0, ends: 0, next: now + 180 };
-  instruction.textContent = coarse ? '拖动光圈寻找 · 轻拍出手' : '慢慢找 · 按住收拢光圈，松开拍下';
-  caption('#distortion-caption', '耳朵确认它存在，光却不断否认。');
+  instruction.textContent = coarse ? 'Drag the beam to search · Tap to swat' : 'Search slowly · Hold to focus the beam, release to swat';
+  caption('#distortion-caption', 'Your ears confirm it is there. The light keeps denying it.');
   reflection.classList.remove('is-visible');
   drawDisorder(now);
   syncMosquitoBuzz(now);
@@ -824,7 +824,7 @@ function addSwatPrint(x, y) {
   void body.offsetWidth;
   body.classList.add('is-jolting');
   storyLater(() => body.classList.remove('is-jolting'), reduced ? 30 : 190);
-  announce('留下第 ' + swatCount + ' 个掌印');
+  announce('Palm print ' + swatCount + ' left behind');
   if (swatCount < 5) return;
   setPhase('swat-complete');
   body.classList.add('is-swat-complete');
@@ -863,9 +863,9 @@ function revealFeelingAfterSwat() {
   stopMosquitoBuzz(.12);
   buzzQuietUntil = Infinity;
   marks.push({ x: point.x, y: point.y, age: storyNow(), size: 1 });
-  caption('#input-caption', '被吵醒时，皮肤上已有一个包。刺入已经过去，感觉现在才抵达。');
-  reflect('感受', '事件很短，身体的解释却刚刚开始。', 0);
-  instruction.textContent = '蚊子包出现了。点击，打开手电筒继续寻找。';
+  caption('#input-caption', 'You wake to a bite on your skin. The puncture is over; the sensation has only just arrived.');
+  reflect('Sensation', 'The event was brief. The body is only beginning to interpret it.', 0);
+  instruction.textContent = 'A bite appears. Click to turn on the flashlight and keep searching.';
 }
 
 lightSwitch?.addEventListener('click', event => {
@@ -888,7 +888,7 @@ function awaitEntryFeeling(token) {
   if (token !== entrySequenceToken || scene !== 0 || phase !== 'sleep') return;
   entryStage = 'await-feeling';
   entryBuzzAt = 0;
-  instruction.textContent = '听见了吗？点击，跟随微弱信号。';
+  instruction.textContent = 'Can you hear it? Click to follow the faint signal.';
 }
 
 function beginEntryFlyby(token) {
@@ -903,9 +903,9 @@ function revealEntryText(token) {
   if (token !== entrySequenceToken || scene !== 0 || phase !== 'sleep') return;
   entryStage = 'buzz';
   entryFilm?.classList.add('is-leaving');
-  caption('#input-caption', '静默之后，一声嗡鸣从很远的地方慢慢靠近。');
-  reflect('微弱信号', '门已经合上，一个微小而持续的声音仍留在房间里。', 0);
-  instruction.textContent = '先别动。嗡鸣正从远处靠近。';
+  caption('#input-caption', 'After the silence, a distant buzz slowly draws closer.');
+  reflect('A faint signal', 'The door has closed, but a faint, persistent sound remains in the room.', 0);
+  instruction.textContent = 'Stay still. A distant buzz is drawing closer.';
   entryLater(token, 1400, () => {
     if (!entryFilm) return;
     entryFilm.className = 'entry-film';
@@ -1057,8 +1057,8 @@ function updateMosquitoDiscovery(now = storyNow()) {
   if (distance <= revealRadius && (explored || rested)) {
     foundMosquito = true;
     mosquitoFoundAt = now;
-    instruction.textContent = coarse ? '看见了 · 拖动跟住，轻拍出手' : '看见了 · 按住稳住光圈，松开拍下';
-    announce('蚊子进入光圈并继续飞动');
+    instruction.textContent = coarse ? 'There it is · Drag to follow, tap to swat' : 'There it is · Hold to steady the beam, release to swat';
+    announce('The mosquito enters the beam and keeps flying');
   }
 }
 
@@ -1093,8 +1093,8 @@ function tryMosquitoHit(x, y) {
     void body.offsetWidth;
     body.classList.add('is-jolting');
     storyLater(() => body.classList.remove('is-jolting'), reduced ? 30 : 190);
-    instruction.textContent = '继续拍打';
-    reflect('防御反应', '威胁还没有消失，警觉却被每一次拍空继续放大。');
+    instruction.textContent = 'Keep swatting';
+    reflect('A defensive reaction', 'The threat remains. Every missed swat heightens your alertness.');
     return false;
   }
   playSlap(1.45);
@@ -1142,9 +1142,9 @@ function beginImpactPress(x, y) {
   impactPressed = true;
   impactGesture = { x, y, at: storyNow(), distance: 0 };
   impactLastActionAt = storyNow();
-  instruction.textContent = '按住拖动。越想压住，它越跟着手移动。';
-  caption('#feedback-caption', '你试着压住它，疼痛却跟着反应继续移动。');
-  reflect('第二支箭', '最初的撞击已经发生；抗拒让回声继续扩散。', 0);
+  instruction.textContent = 'Hold and drag. The harder you press, the more it follows your hand.';
+  caption('#feedback-caption', 'You try to hold it down, but the pain keeps moving with your reaction.');
+  reflect('The second arrow', 'The first impact is over. Resistance keeps its echo spreading.', 0);
 }
 
 function releaseImpactPress(cancelled = false) {
@@ -1159,13 +1159,13 @@ function releaseImpactPress(cancelled = false) {
     impactLastActionAt = now;
     impactFlashAt = now;
     rememberPoint(pointer.x, pointer.y, force * .65, 'pressure');
-    instruction.textContent = impactProgress >= 1 ? '松开了，回响还在身体里。' : '它弹回来了。再轻轻拉一下。';
+    instruction.textContent = impactProgress >= 1 ? 'You have let go. The echo remains in the body.' : 'It sprang back. Give it another gentle pull.';
     caption('#feedback-caption', impactProgress >= 1
-      ? '疼先退去，抵抗仍在替它扩散。'
-      : '松手之后，疼痛沿着反应向外扩散。');
-    reflect(impactProgress >= 1 ? '因缘' : '第二支箭', impactProgress >= 1
-      ? '一次反应的结果，已经成为下一次反应的条件。'
-      : '身体承受一下，心又把它延长了一次。', 0);
+      ? 'The pain fades first. Resistance keeps spreading it.'
+      : 'After you let go, the pain spreads outward through your reaction.');
+    reflect(impactProgress >= 1 ? 'Conditions' : 'The second arrow', impactProgress >= 1
+      ? 'The result of one reaction becomes the condition for the next.'
+      : 'The body feels the impact once. The mind prolongs it.', 0);
     painJolt();
     note(94 + force * 34, .42, .04, 'sawtooth', impactPoint.x * 2 - 1);
   }
@@ -1193,7 +1193,7 @@ function setScene(next, { hunt = false } = {}) {
     element.setAttribute('aria-hidden', String(!current));
   });
   steps.forEach((element, index) => element.classList.toggle('active', index === next));
-  announce('当前：' + names[next]);
+  announce('Now: ' + names[next]);
   if (next === 1) {
     if (hunt) beginHuntScene();
     else beginSwatScene();
@@ -1203,9 +1203,9 @@ function setScene(next, { hunt = false } = {}) {
     impactAt = storyNow();
     impactPressure = 0; impactPull = { x: 0, y: 0 }; impactRipples = [];
     impactProgress = 0; impactLastActionAt = impactAt; impactLastFrame = impactAt;
-    instruction.textContent = coarse ? '按住圆环拖动，松手看它弹回' : '按住拖动圆环，松手看它弹回';
-    caption('#feedback-caption', '第一下来自撞击：短、直接，很快退去。');
-    reflect('第一支箭', '身体先接住了一次疼痛。接下来，反应决定它会持续多久。', 0);
+    instruction.textContent = coarse ? 'Hold and drag the ring, then release to let it spring back' : 'Hold and drag the ring, then release to let it spring back';
+    caption('#feedback-caption', 'The first pain comes from impact: brief, direct and quick to fade.');
+    reflect('The first arrow', 'The body receives the first pain. Your reaction determines how long it lasts.', 0);
     painJolt();
   } else if (next === 4) {
     stopMosquitoBuzz(.1);
@@ -1215,9 +1215,9 @@ function setScene(next, { hunt = false } = {}) {
     morningMeaningShown = false;
     morningRipples = [];
     window.SunriseScene.start();
-    instruction.textContent = coarse ? '向上滑动，展开日出与花开 · 向下滑动回看' : '向下滚动，展开日出与花开 · 向上滚动回看';
-    caption('#stillness-caption', '反应链正在减弱，不代表昨夜从未发生。');
-    reflect('止息', '不是抹去疼痛，而是不再继续制造下一次反应。', 0);
+    instruction.textContent = coarse ? 'Swipe up to reveal the sunrise and flowers · Swipe down to go back' : 'Scroll down to reveal the sunrise and flowers · Scroll up to go back';
+    caption('#stillness-caption', 'The chain of reactions is fading. That does not erase last night.');
+    reflect('Stillness', 'Let the pain remain without creating another reaction.', 0);
   }
 }
 
@@ -1409,7 +1409,7 @@ function continueFromEntry() {
   instruction.textContent = '';
   if (feelingAfterSwat) {
     buzzQuietUntil = storyNow() + 420;
-    instruction.textContent = '手电筒亮起，寻找声音的来源。';
+    instruction.textContent = 'The flashlight is on. Find the source of the sound.';
     passage(1, 'flashlight');
     return;
   }
@@ -1423,7 +1423,7 @@ function enterNight() {
   entryPending = true;
   if (!audioReady || !audio) {
     entryPending = false;
-    instruction.textContent = '声音还没有准备好 · 再点击一次进入夜晚';
+    instruction.textContent = 'Audio is not ready · Click again to enter the night';
     return;
   }
   if (audio.state === 'running') {
@@ -1435,11 +1435,11 @@ function enterNight() {
     if (audio.state === 'running') beginArchedDoorOpening();
     else {
       entryPending = false;
-      instruction.textContent = '声音还没有准备好 · 再点击一次进入夜晚';
+      instruction.textContent = 'Audio is not ready · Click again to enter the night';
     }
   }).catch(() => {
     entryPending = false;
-    instruction.textContent = '声音还没有准备好 · 再点击一次进入夜晚';
+    instruction.textContent = 'Audio is not ready · Click again to enter the night';
   });
 }
 
@@ -1466,18 +1466,18 @@ function addScratch(x = width * .58, y = height * .56) {
   rememberPoint(x, y, .72 + scratchCount * .09, 'scratch');
   $('#clock').textContent = clockTimes[scratchCount];
   const lines = [
-    '短暂的缓解，正在皮肤上写下下一次痒的条件。',
-    '寻找、开灯、关灯、抓挠：结果又变成原因。',
-    '最初的刺入早已结束，系统却仍在重复自己的反应。'
+    'Brief relief leaves the conditions for the next itch on your skin.',
+    'Searching, lights on, lights off, scratching: each result becomes a cause.',
+    'The original puncture is long over, but the system keeps repeating its reaction.'
   ];
   caption('#threshold-caption', lines[scratchCount - 1]);
   const meanings = [
-    ['缓解', '有效，但很短；留下的痕迹会让注意再次返回。'],
-    ['反馈', '每一个结果都进入下一轮，循环因自身而增长。'],
-    ['苦', '痛不只属于皮肤，也属于被剥夺的睡眠与失去的控制。']
+    ['Relief', 'It works, briefly. The traces draw your attention back.'],
+    ['Feedback', 'Each result feeds the next round, and the loop grows.'],
+    ['Suffering', 'Pain lives in the skin, in lost sleep, and in the loss of control.']
   ];
   reflect(meanings[scratchCount - 1][0], meanings[scratchCount - 1][1], 0);
-  instruction.textContent = '安静了一下……';
+  instruction.textContent = 'A moment of quiet…';
   echoes.push({ x: nx, y: ny, at: now });
   note(180 + scratchCount * 35, .18, .025, 'triangle', nx * 2 - 1);
   const capturedCount = scratchCount;
@@ -1485,11 +1485,11 @@ function addScratch(x = width * .58, y = height * .56) {
     if (scene !== 3 || scratchCount !== capturedCount) return;
     itchEnergy = Math.min(1, .34 + capturedCount * .22);
     instruction.textContent = capturedCount >= 3
-      ? '它又回来了。别动，让夜晚自己退去。'
-      : '它又回来了 · 再抓一次';
+      ? 'It is back. Stay still and let the night fade on its own.'
+      : 'It is back · Scratch again';
     caption('#threshold-caption', capturedCount >= 3
-      ? '抓挠停下，痒意却反扑得更强；疲惫已被带向白天。'
-      : '短暂的缓解结束了。痒意在更大的范围里返回。');
+      ? 'The scratching stops, but the itch returns stronger. Fatigue follows you into the day.'
+      : 'The brief relief is over. The itch returns over a wider area.');
     despairLastActionAt = storyNow();
   }, reduced ? 90 : 1050);
   if (scratchCount >= 3) {
@@ -1525,11 +1525,11 @@ function restart(force = false) {
   buzzQuietUntil = 0; swatLockedUntil = 0;
   resetMosquitoTarget();
   enteredAt = 0; impactAt = 0; afterimageReturnQueued = false; afterimageStillSince = 0;
-  caption('#input-caption', '一次微小的进入即将发生。');
+  caption('#input-caption', 'Something small is about to enter.');
   setPhase('threshold');
   setScene(0);
   body.classList.add('is-door-stage');
-  reflect('微量输入', '小到几乎没有感觉，也足以改变系统原有的状态。', 0);
+  reflect('A small stimulus', 'Almost too small to feel, yet enough to change the system.', 0);
   instruction.textContent = '';
 }
 
@@ -1570,7 +1570,7 @@ addEventListener('pointermove', event => {
       motionDistance += Math.min(70, distance);
       if (motionDistance > (coarse ? 70 : 150)) {
         if (audioReady) enterNight();
-        else instruction.textContent = '点击任意处，进入夜晚';
+        else instruction.textContent = 'Click anywhere to enter the night';
       }
     }
   }
@@ -1747,7 +1747,7 @@ function drawMisses(now, light = false) {
       : 'rgba(241,126,111,' + alpha + ')', 1);
     ctx.fillStyle = light ? 'rgba(120,61,67,' + alpha + ')' : 'rgba(245,223,208,' + alpha + ')';
     ctx.font = '12px ui-monospace, Consolas, monospace';
-    ctx.fillText('啪', 10 + spread * .22, -8 - spread * .1);
+    ctx.fillText('Smack', 10 + spread * .22, -8 - spread * .1);
     ctx.restore();
   });
 }
@@ -2310,9 +2310,9 @@ function drawDespair(now) {
   if (scratchCount >= 1 && !despairReleased && !transitioning &&
       now - Math.max(despairLastActionAt, itchReboundAt) > (reduced ? 150 : 6500)) {
     despairReleased = true;
-    caption('#threshold-caption', '你没有继续抓。痒还在，但反应不再被催促。');
-    instruction.textContent = '停下不是消失。让反应自己退去。';
-    reflect('止息', '不是战胜感觉，而是不再把它推入下一轮。', 0);
+    caption('#threshold-caption', 'You stopped scratching. The itch remains, but the reaction is no longer being urged on.');
+    instruction.textContent = 'Stopping does not make it vanish. Let the reaction fade on its own.';
+    reflect('Stillness', 'Let the sensation pass without carrying it into another round.', 0);
     storyLater(() => {
       if (scene === 3 && despairReleased && !transitioning) passage(4);
     }, reduced ? 140 : 2400);
@@ -2380,35 +2380,35 @@ document.addEventListener('visibilitychange', () => {
 });
 resize();
 setPhase('threshold');
-reflect('微量输入', '小到几乎没有感觉，也足以改变系统原有的状态。', 0);
+reflect('A small stimulus', 'Almost too small to feel, yet enough to change the system.', 0);
 instruction.textContent = '';
 requestAnimationFrame(frame);
 
 // These entries use the same scene transitions as the uninterrupted story.
 // A fresh jump invalidates pending films and callbacks before entering anew.
 const experienceChapters = [
-  {id:'opening',label:'故事之门',group:'故事开端',kind:'opening'},
-  {id:'birth',label:'水面 · 蚊子诞生',group:'故事开端',kind:'water'},
-  {id:'flight',label:'蚊子飞起',group:'故事开端',kind:'flight'},
-  {id:'origin',label:'ORIGIN · 起源',group:'云端隧道',kind:'cloud',progress:.078},
-  {id:'perception',label:'PERCEPTION · 感知',group:'云端隧道',kind:'cloud',progress:.194},
-  {id:'feeding',label:'FEEDING · 进食',group:'云端隧道',kind:'cloud',progress:.310},
-  {id:'transmission',label:'TRANSMISSION · 传播',group:'云端隧道',kind:'cloud',progress:.426},
-  {id:'coexistence',label:'COEXISTENCE · 共存',group:'云端隧道',kind:'cloud',progress:.542},
-  {id:'searching',label:'We are still searching…',group:'云端隧道',kind:'cloud',progress:.70},
-  {id:'racket',label:'电蚊拍',group:'夜间互动',kind:'cloud',progress:.93},
-  {id:'hunt',label:'拍打蚊子游戏',group:'夜间互动',kind:'hunt'},
-  {id:'question',label:'Why are you striking me?',group:'夜间互动',kind:'question'},
-  {id:'flyby',label:'蚊子飞行剪影',group:'夜间互动',kind:'flyby'},
-  {id:'here',label:'I’m here · 开灯开关',group:'夜间互动',kind:'here'},
-  {id:'film',label:'开灯影像',group:'夜间互动',kind:'film'},
-  {id:'drop',label:'小球落水',group:'小球旅程',kind:'maze',entry:'drop'},
-  {id:'water',label:'小球水面前行',group:'小球旅程',kind:'maze',entry:'water'},
-  {id:'tail',label:'水纹化作落球',group:'小球旅程',kind:'maze',entry:'tail'},
-  {id:'cubes',label:'圆球化作方块',group:'小球旅程',kind:'maze',entry:'cubes'},
-  {id:'slabs',label:'石板路逐块升起',group:'小球旅程',kind:'maze',entry:'slabs'},
-  {id:'particles',label:'粒子影像',group:'小球旅程',kind:'maze',entry:'particles'},
-  {id:'ending',label:'最终画面',group:'小球旅程',kind:'maze',entry:'ending'}
+  {id:'opening',label:'The story door',group:'The beginning',kind:'opening'},
+  {id:'birth',label:'Water · A mosquito is born',group:'The beginning',kind:'water'},
+  {id:'flight',label:'The mosquito takes flight',group:'The beginning',kind:'flight'},
+  {id:'origin',label:'ORIGIN',group:'Cloud tunnel',kind:'cloud',progress:.078},
+  {id:'perception',label:'PERCEPTION',group:'Cloud tunnel',kind:'cloud',progress:.194},
+  {id:'feeding',label:'FEEDING',group:'Cloud tunnel',kind:'cloud',progress:.310},
+  {id:'transmission',label:'TRANSMISSION',group:'Cloud tunnel',kind:'cloud',progress:.426},
+  {id:'coexistence',label:'COEXISTENCE',group:'Cloud tunnel',kind:'cloud',progress:.542},
+  {id:'searching',label:'We are still searching…',group:'Cloud tunnel',kind:'cloud',progress:.70},
+  {id:'racket',label:'Electric mosquito swatter',group:'Night interactions',kind:'cloud',progress:.93},
+  {id:'hunt',label:'Mosquito swatting',group:'Night interactions',kind:'hunt'},
+  {id:'question',label:'Why are you striking me?',group:'Night interactions',kind:'question'},
+  {id:'flyby',label:'Mosquito silhouettes',group:'Night interactions',kind:'flyby'},
+  {id:'here',label:'I’m here · Light switch',group:'Night interactions',kind:'here'},
+  {id:'film',label:'Lights-on film',group:'Night interactions',kind:'film'},
+  {id:'drop',label:'The ball hits the water',group:'The ball journey',kind:'maze',entry:'drop'},
+  {id:'water',label:'The ball moves over water',group:'The ball journey',kind:'maze',entry:'water'},
+  {id:'tail',label:'Ripples become falling balls',group:'The ball journey',kind:'maze',entry:'tail'},
+  {id:'cubes',label:'Balls become cubes',group:'The ball journey',kind:'maze',entry:'cubes'},
+  {id:'slabs',label:'Stone slabs rise one by one',group:'The ball journey',kind:'maze',entry:'slabs'},
+  {id:'particles',label:'Particle film',group:'The ball journey',kind:'maze',entry:'particles'},
+  {id:'ending',label:'The final image',group:'The ball journey',kind:'maze',entry:'ending'}
 ];
 let pendingChapter = null;
 function currentExperienceChapter() {
@@ -2447,7 +2447,7 @@ function cancelChapterGesture() {
 async function jumpExperienceChapter(id) {
   if(window.ExperienceReplay?.isLocked())return false;
   const chapter = experienceChapters.find(item => item.id === id);
-  if (!chapter) throw new Error('找不到这个章节');
+  if (!chapter) throw new Error('Chapter not found');
   const run = ++chapterJumpToken;
   pendingChapter = id;
   ensureAudio();
@@ -2478,7 +2478,7 @@ async function jumpExperienceChapter(id) {
         startSwitchFilm();
         await finishSwitchFilm(switchFilmToken,{entry:chapter.entry,progress:chapter.progress});
         if (run !== chapterJumpToken) return id;
-        if (window.mazeScene.getState().error) throw new Error('这个章节暂时无法载入，请再试一次');
+        if (window.mazeScene.getState().error) throw new Error('This chapter could not load. Please try again.');
       }
     }
     return id;

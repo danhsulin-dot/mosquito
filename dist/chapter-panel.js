@@ -41,7 +41,7 @@
     isOpen = Boolean(next);
     root.dataset.open = String(isOpen);
     toggle.setAttribute('aria-expanded', String(isOpen));
-    toggle.setAttribute('aria-label', isOpen ? '收起章节导航' : '打开章节导航');
+    toggle.setAttribute('aria-label', isOpen ? 'Collapse chapter navigation' : 'Open chapter navigation');
     panel.setAttribute('aria-hidden', String(!isOpen));
 
     if (isOpen) {
@@ -84,9 +84,9 @@
       button.dataset.loading = String(loading);
       button.setAttribute(
         'aria-label',
-        loading ? '正在前往' + label : selected ? label + '，当前章节' : '前往' + label
+        loading ? 'Opening ' + label : selected ? label + ', current chapter' : 'Go to ' + label
       );
-      state.textContent = loading ? '前往中' : selected ? '当前' : '';
+      state.textContent = loading ? 'Opening' : selected ? 'Current' : '';
     });
   }
 
@@ -95,7 +95,7 @@
     if (next === currentId) return;
     currentId = next;
     const label = currentId ? chapterLabels.get(currentId) : null;
-    currentLabel.textContent = label || (currentId ? '未知章节' : '尚未进入章节');
+    currentLabel.textContent = label || (currentId ? 'Unknown chapter' : 'No chapter entered yet');
     updateButtonStates();
   }
 
@@ -109,7 +109,7 @@
         return {
           id: item.id,
           label: item.label,
-          group: typeof item.group === 'string' && item.group ? item.group : '其它'
+          group: typeof item.group === 'string' && item.group ? item.group : 'Other'
         };
       });
   }
@@ -147,7 +147,7 @@
         const button = element('button', 'chapter-nav__chapter');
         button.type = 'button';
         button.dataset.chapter = item.id;
-        button.setAttribute('aria-label', '前往' + item.label);
+        button.setAttribute('aria-label', 'Go to ' + item.label);
         const label = element('span', 'chapter-nav__chapter-label', item.label);
         const state = element('span', 'chapter-nav__state', '');
         state.setAttribute('aria-hidden', 'true');
@@ -164,10 +164,10 @@
     });
 
     if (!list.length) {
-      groupsHost.append(element('p', 'chapter-nav__empty', '暂无可用章节。'));
-      setStatus('章节尚未准备好。', 'quiet');
+      groupsHost.append(element('p', 'chapter-nav__empty', 'No chapters available.'));
+      setStatus('Chapters are not ready yet.', 'quiet');
     } else {
-      setStatus('选择一个章节直接前往。', 'quiet');
+      setStatus('Select a chapter to go there.', 'quiet');
     }
 
     updateButtonStates();
@@ -205,16 +205,16 @@
     pendingId = id;
     panel.setAttribute('aria-busy', 'true');
     updateButtonStates();
-    setStatus('正在前往：' + label + '…', 'loading');
+    setStatus('Opening: ' + label + '…', 'loading');
 
     try {
       const result = await api.jump(id);
       if (request !== jumpRequest) return;
       applyCurrent(typeof result === 'string' && result ? result : id);
-      setStatus('已到达：' + (chapterLabels.get(currentId) || label) + '。', 'success');
+      setStatus('Now viewing: ' + (chapterLabels.get(currentId) || label) + '.', 'success');
     } catch (_error) {
       if (request !== jumpRequest) return;
-      setStatus('跳转失败，请稍后再试。', 'error');
+      setStatus('Could not open the chapter. Please try again.', 'error');
     } finally {
       if (request !== jumpRequest) return;
       pendingId = null;
@@ -252,10 +252,10 @@
     toggle.type = 'button';
     toggle.setAttribute('aria-controls', PANEL_ID);
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-label', '打开章节导航');
+    toggle.setAttribute('aria-label', 'Open chapter navigation');
     const toggleMark = element('span', 'chapter-nav__toggle-mark');
     toggleMark.setAttribute('aria-hidden', 'true');
-    toggle.append(toggleMark, element('span', 'chapter-nav__toggle-label', '章节'));
+    toggle.append(toggleMark, element('span', 'chapter-nav__toggle-label', 'Chapters'));
 
     panel = element('aside', 'chapter-nav__panel');
     panel.id = PANEL_ID;
@@ -267,24 +267,24 @@
 
     const header = element('header', 'chapter-nav__header');
     const headingWrap = element('div', 'chapter-nav__heading');
-    const eyebrow = element('p', 'chapter-nav__eyebrow', '章节导航');
-    const heading = element('h2', 'chapter-nav__title', '选择章节');
+    const eyebrow = element('p', 'chapter-nav__eyebrow', 'Chapter navigation');
+    const heading = element('h2', 'chapter-nav__title', 'Choose a chapter');
     heading.id = 'chapter-panel-title';
     headingWrap.append(eyebrow, heading);
     closeButton = element('button', 'chapter-nav__close', '×');
     closeButton.type = 'button';
-    closeButton.setAttribute('aria-label', '关闭章节导航');
+    closeButton.setAttribute('aria-label', 'Close chapter navigation');
     header.append(headingWrap, closeButton);
 
     const current = element('p', 'chapter-nav__current');
-    current.append(element('span', 'chapter-nav__current-key', '当前'));
-    currentLabel = element('strong', 'chapter-nav__current-label', '正在读取章节');
+    current.append(element('span', 'chapter-nav__current-key', 'Current'));
+    currentLabel = element('strong', 'chapter-nav__current-label', 'Loading chapters');
     current.append(currentLabel);
 
     groupsHost = element('nav', 'chapter-nav__groups');
-    groupsHost.setAttribute('aria-label', '所有章节');
+    groupsHost.setAttribute('aria-label', 'All chapters');
 
-    status = element('p', 'chapter-nav__status', '正在读取章节…');
+    status = element('p', 'chapter-nav__status', 'Loading chapters…');
     status.id = 'chapter-status';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');

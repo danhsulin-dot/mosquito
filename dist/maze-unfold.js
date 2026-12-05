@@ -10,7 +10,7 @@ export function unfoldRibbon(THREE, ribbon, widthScale = 1) {
   if(row.length)rows.push(row);
   const samples=rows.map(indices=>{
     const mid=indices.filter(i=>Math.abs(uv.getY(i)-.5)<.00001);
-    if(mid.length!==2)throw new Error('轨道截面数据不完整');
+    if(mid.length!==2)throw new Error('Incomplete path cross-section data');
     const top=new THREE.Vector3().fromBufferAttribute(positions,mid[0]).applyMatrix4(ribbon.matrixWorld);
     const bottom=new THREE.Vector3().fromBufferAttribute(positions,mid[1]).applyMatrix4(ribbon.matrixWorld);
     const center=top.clone().add(bottom).multiplyScalar(.5),normal=top.clone().sub(bottom).normalize();

@@ -68,6 +68,18 @@ export function createParticleFilm(THREE,{uniforms,routeShader,routeStart,routeE
       varying float particleAlpha;
       varying vec2 particleUv;
       void main() {
+        float gathering=smoothstep(0.0,1.0,clamp((videoAssemble-seed.z*0.16)/0.84,0.0,1.0));
+        float coverage=mix(2.85,2.12,smoothstep(0.45,0.90,videoAssemble))
+          *max(filmViewport.x/imageGrid.x,filmViewport.y/imageGrid.y);
+        // Settled grains no longer need the moving-volume equations. Their
+        // jittered targets and colour sampling remain exactly the same.
+        if(gathering>=0.99999) {
+          particleUv=imageTarget;
+          gl_Position=vec4(imageTarget*2.0-1.0,0.0,1.0);
+          particleAlpha=sceneOpacity*videoOpacity;
+          gl_PointSize=pixelRatio*coverage;
+          return;
+        }
         float late=step(0.45,seed.x);
         float beginning=mix(routeStart,routeEnd-52.0,late);
         float range=max(0.001,routeEnd+1.65-beginning);
@@ -83,7 +95,6 @@ export function createParticleFilm(THREE,{uniforms,routeShader,routeStart,routeE
         vec4 view=modelViewMatrix*vec4(p,1.0);
         vec4 projected=projectionMatrix*view;
         float depth=-view.z;
-        float gathering=smoothstep(0.0,1.0,clamp((videoAssemble-seed.z*0.16)/0.84,0.0,1.0));
         vec2 projectedUv=projected.xy/max(0.025,projected.w)*0.5+0.5;
         vec2 origin=clamp(projectedUv,vec2(-0.8),vec2(1.8));
         particleUv=mix(projectedUv,imageTarget,gathering);
@@ -101,7 +112,6 @@ export function createParticleFilm(THREE,{uniforms,routeShader,routeStart,routeE
         particleAlpha*=mix(flowAlpha,1.0,gathering);
         float movingSize=clamp(1.02+seed.y*0.72+1.60/max(2.0,depth),1.15,2.6);
         movingSize*=1.0+videoDefinition*0.38;
-        float coverage=2.85*max(filmViewport.x/imageGrid.x,filmViewport.y/imageGrid.y);
         gl_PointSize=pixelRatio*mix(movingSize,coverage,gathering);
       }
     `,

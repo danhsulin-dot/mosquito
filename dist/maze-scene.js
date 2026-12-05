@@ -11,8 +11,9 @@
   let marble,marbleRadius,reflection,planeNormal,motion;
   let landscape,gate,arrivalCamera,water,waterFlow,slabRoad,setRailReveal,setWaterContact;
   let films,journey,autoplay=false,engineLoad=null,contextLost=false,loadStage='idle';
-  let endingTexture,endingHoldTexture,endingHoldPromise,endingStill=null,videoBinding=null,endingComplete=false;
-  let ballWaterContact=0,ballWaterLine=0;
+  let endingTexture,endingHoldTexture,endingHoldPromise,endingStill=null,videoBinding=null,endingComplete=false,endingVideoPresented=false;
+  let ballWaterContact=0,ballWaterLine=0,waterTravelRetired=false;
+  let endingRenderRatio=null,lastRenderReal=0,renderFrameMs=0;
   let waterLength=0,railLength=0,arrivalBlend=0;
   let track=[],lengths=[],trackLength=0,lastTime=0,spinAngle=0,arrivalAt=0,departureAt=0,departurePose;
   let whiteOpacity=0,whiteElapsed=0,gateCamera;
@@ -41,11 +42,11 @@
             let timer;
             const finish=cause=>{clearTimeout(timer);script.onload=script.onerror=null;
               if(cause){script.remove();reject(cause);}else resolve();};
-            script.src='maze-engine.js?v=152'+(attempt?'&retry='+Date.now():'');
+            script.src='maze-engine.js?v=153'+(attempt?'&retry='+Date.now():'');
             script.async=true;
-            script.onload=()=>finish(window.MazeEngine?null:new Error('小球资源未完整载入'));
-            script.onerror=()=>finish(new Error('小球资源下载中断'));
-            timer=setTimeout(()=>finish(new Error('小球资源载入超时')),30000);
+            script.onload=()=>finish(window.MazeEngine?null:new Error('Ball resources did not finish loading'));
+            script.onerror=()=>finish(new Error('Ball resource download interrupted'));
+            timer=setTimeout(()=>finish(new Error('Ball resources took too long to load')),30000);
             document.head.append(script);
           });
           return window.MazeEngine;
@@ -88,7 +89,7 @@
   function fit() {
     if(!engine)return;
     const width=Math.max(1,viewport.clientWidth),height=Math.max(1,viewport.clientHeight);
-    const pixelRatio=Math.min(devicePixelRatio||1,2);
+    const pixelRatio=Math.min(devicePixelRatio||1,2,endingRenderRatio||2);
     renderer.setPixelRatio(pixelRatio);renderer.setSize(width,height);
     camera.aspect=width/height;
     camera.near=.025;
@@ -97,12 +98,14 @@
     landscape?.prepareViewport?.(width,height);
     fitEndingStill();
   }
-  function fitEndingStill(){
-    if(!endingStill)return;
-    const aspect=viewport.clientWidth/Math.max(1,viewport.clientHeight),imageAspect=endingStill.naturalWidth/endingStill.naturalHeight||16/9;
+  function endingObjectPosition(){
+    const aspect=viewport.clientWidth/Math.max(1,viewport.clientHeight),imageAspect=16/9;
     const crop=Math.min(1,aspect/imageAspect),narrow=clamp((1.3-aspect)/.4,0,1);
     const focus=clamp(.5+.26*ease(narrow),crop/2,1-crop/2);
-    endingStill.style.objectPosition=(crop<1?(focus-crop/2)/(1-crop)*100:50)+'% 50%';
+    return (crop<1?(focus-crop/2)/(1-crop)*100:50)+'% 50%';
+  }
+  function fitEndingStill(){
+    if(endingStill)endingStill.style.objectPosition=endingObjectPosition();
   }
   function showEndingStill(show){
     if(!endingStill)return false;
@@ -169,7 +172,7 @@
       const {THREE,createRailMotion,createLuminousRail,createMazeLandscape,createMazeGate,createMazeWater,createWaterFlow,createSlabRoad,createMazeFilms,createMazeJourney}=await loadEngine();
       loadStage='graphics';renderer=makeRenderer(THREE);
       renderer.setClearColor(0x000000,0);
-      renderer.domElement.setAttribute('aria-label','跟随小球穿过石板路与粒子');
+      renderer.domElement.setAttribute('aria-label','Follow the ball through the stone path and particles');
       renderer.domElement.setAttribute('role','img');
       viewport.replaceChildren(renderer.domElement);
       viewport.style.isolation='isolate';
@@ -178,7 +181,7 @@
       canvas.addEventListener('webglcontextlost',()=>{
         if(renderer?.domElement!==canvas)return;
         contextLost=true;cancelAnimationFrame(frame);frame=0;
-        if(active){loading.hidden=false;loading.textContent='正在恢复画面…';}
+        if(active){loading.hidden=false;loading.textContent='Restoring the scene…';}
       });
       canvas.addEventListener('webglcontextrestored',()=>{
         if(renderer?.domElement!==canvas)return;
@@ -237,9 +240,9 @@
       followBall(pose(0));
       loadStage='warming';
       await landscape.warmup(renderer,camera,{extraModels:[slabRoad.model]});
-      if(contextLost)throw new Error('浏览器的图形画面暂时中断');
+      if(contextLost)throw new Error('The graphics display was interrupted');
       ready=true;error='';loadStage='ready';return true;
-    })().catch(cause=>{error=cause?.message||'轨道载入失败';releaseEngine();throw cause;});
+    })().catch(cause=>{error=cause?.message||'The path could not load';releaseEngine();throw cause;});
     return promise;
   }
   function screenPoint(position) {
@@ -298,6 +301,11 @@
     if(endingComplete&&showEndingStill(true)){
       marble.visible=false;document.body.classList.add('is-ending-stage');return;
     }
+    if(phase==='film3'&&state.endingTime>=state.cues.assemble+3.3&&films.presentAssembledFrame(endingObjectPosition())){
+      // The grains have already formed the complete picture. Present the
+      // identical remaining video frames without another full-screen overdraw.
+      endingVideoPresented=true;renderer.domElement.style.visibility='hidden';marble.visible=false;return;
+    }
     const dissolvingStone=phase==='film2'&&distance>waterLength-6;
     const reveal=endingPhase||dissolvingStone?state.transitionBlend:journey?.isAutomatic()?0:particleOpacityAt(distance);
     landscape.update(.66+.34*railProgress(distance),distance,elapsed,reveal);
@@ -310,10 +318,16 @@
       const texture=endingComplete?(endingHoldTexture||endingTexture):endingTexture;
       if(texture&&videoBinding!==texture){landscape.setVideo({texture,aspect:16/9});videoBinding=texture;}
       const time=state.endingTime,assemble=endingComplete?1:ease((time-state.cues.assemble)/3.3);
+      // React to the actual display-frame cost, independently of the 2x story
+      // clock. Reduce only the dense intermediate particle framebuffer; the
+      // assembled video and final photo keep their native resolution.
+      if(assemble>.001&&renderFrameMs>34&&(!endingRenderRatio||endingRenderRatio>.5)){
+        endingRenderRatio=.5;renderer.setPixelRatio(Math.min(devicePixelRatio||1,.5));
+      }
       const definition=endingComplete?1:ease((time-state.cues.train)/(state.cues.assemble-state.cues.train));
       landscape.updateVideo({time,assemble,clarity:endingComplete?1:.12+.88*ease(time/18),
         definition,
-        opacity:endingComplete?1:phase==='film3'?ease(time/2):0,viewport:[viewport.clientWidth,viewport.clientHeight]});
+        opacity:endingComplete?1:phase==='film3'?ease(time/2):0,viewport:[viewport.clientWidth,viewport.clientHeight],pixelRatio:renderer.getPixelRatio()});
       const fade=endingComplete?0:1-ease((time-state.cues.assemble)/1.6);
       marble.material.uniforms.endingFade.value=fade;
       marble.children[0].material.opacity*=fade;reflection.material.opacity*=fade;marble.visible=fade>.001;
@@ -324,6 +338,12 @@
   const cubesAt=distance=>ease((distance/32-.56)/.22);
   function updateWaterTravel(now,deltaDistance) {
     const distance=motion.state.distance,age=now-arrivalAt;
+    // Every stone and wake is fully out of view by this point. Preserve their
+    // cached models for the repeat without rebuilding their hidden matrices.
+    if(distance>waterLength+18){
+      if(!waterTravelRetired){water.model.visible=false;waterFlow.model.visible=false;slabRoad.model.visible=false;waterTravelRetired=true;}
+      return;
+    }
     const local=restPose(distance);
     waterMorph=ease((distance-waterLength+3.5)/5);
     const visuals=journey?.visuals();
@@ -345,29 +365,29 @@
     if(journey?.isPreparing()) {
       const media=films.getState(),progress=media.preparations?.[media.index]?.progress||0;
       const auto=journey.isAutomatic();
-      hint.textContent='影像载入中'+(progress>0?' '+Math.round(progress*100)+'%':'')+(auto?'':'，仍可滚轮控制小球');
+      hint.textContent='Loading video'+(progress>0?' '+Math.round(progress*100)+'%':'')+(auto?'':' · You can keep scrolling');
       next.hidden=auto||!touch;next.disabled=auto;return;
     }
     if(journey?.getState().retryPending) {
-      hint.textContent=touch?'影像暂未载入，轻触按钮重试':'影像暂未载入，滚动滚轮重试';
+      hint.textContent=touch?'Video unavailable · Tap to retry':'Video unavailable · Scroll to retry';
       const auto=journey.isAutomatic();
-      if(auto)hint.textContent='影像正在重新载入…';
+      if(auto)hint.textContent='Reloading video…';
       next.hidden=auto||!touch;next.disabled=auto;return;
     }
     if(journey?.isAutomatic()) {
       const waiting=films.getState().waiting;
-      hint.textContent=waiting?'影像载入中…':'';
+      hint.textContent=waiting?'Loading video…':'';
       next.hidden=true;next.disabled=true;return;
     }
-    const verb=touch?'轻触下方按钮':'滚动鼠标滚轮';
-    const texts={arrival:'',start:verb+'，推动小球前行',rolling:verb+'，穿过粒子向前',
+    const verb=touch?'Tap below':'Scroll';
+    const texts={arrival:'',start:verb+' to move the ball',rolling:verb+' to move through the particles',
       departure:''};
     let text=texts[mode]??'';
     if(mode!=='arrival'&&mode!=='departure'&&motion.state.distance<waterLength)
-      text=touch?'轻触按钮，推动小球前行':'滚动滚轮，推动小球前行 · 停止滚动即可停下';
+      text=touch?'Tap to move the ball':'Scroll to move the ball · Stop scrolling to pause';
     if(hint.textContent!==text)hint.textContent=text;
     next.hidden=!touch||mode==='arrival'||mode==='departure';next.disabled=['arrival','departure'].includes(mode);
-    next.textContent='推动小球';
+    next.textContent='Move the ball';
   }
   function beginDeparture(now){
     departureAt=now;departurePose=pose(trackLength);
@@ -407,13 +427,11 @@
     frame=requestAnimationFrame(render);
   }
   function render(nowMs) {
+    renderFrameMs=lastRenderReal?nowMs-lastRenderReal:0;lastRenderReal=nowMs;
     nowMs=storyNow(nowMs);
     if(!active||!ready||contextLost)return;
     const now=nowMs/1000,elapsed=lastTime?now-lastTime:0;
     const dt=Math.min(.06*(autoplay?(window.ExperienceReplay?.rate?.()||1):1),elapsed);lastTime=now;
-    spinAngle=0;
-    spinRoot.quaternion.setFromAxisAngle(spinAxis,spinAngle);
-    spinRoot.updateMatrixWorld(true);
     const state=motion.state,oldMode=state.mode,oldDistance=state.distance;
     if(state.mode==='arrival') {
       const age=now-arrivalAt;
@@ -437,7 +455,7 @@
       if(state.mode==='departure')beginDeparture(now);
     }
     updateHint();
-    if(endingStill?.hidden!==false)renderer.render(scene,camera);
+    if(!endingVideoPresented&&endingStill?.hidden!==false)renderer.render(scene,camera);
     frame=requestAnimationFrame(render);
   }
   async function start(callback,options={}) {
@@ -448,7 +466,7 @@
     reset();const run=token;active=true;done=callback;autoplay=options?.autoplay===true;
     entryMode=entry;startOptions={entry,progress};
     stage.classList.add('is-active');stage.setAttribute('aria-hidden','false');document.body.classList.add('is-model-stage');
-    loading.hidden=false;loading.textContent='正在载入轨道…';hint.textContent='';next.hidden=true;next.disabled=true;retry.hidden=true;
+    loading.hidden=false;loading.textContent='Loading the path…';hint.textContent='';next.hidden=true;next.disabled=true;retry.hidden=true;
     stage.focus({preventScroll:true});
     try {
       await preload();if(!active||run!==token)return;
@@ -479,27 +497,28 @@
         if(entry==='ending')motion.state.mode='ending';
       }
       loading.hidden=true;updateHint();
-      if(endingStill?.hidden!==false)renderer.render(scene,camera);
+      if(!endingVideoPresented&&endingStill?.hidden!==false)renderer.render(scene,camera);
       // Begin the fall after the first shader compilation has finished.
       arrivalAt=storyNow()/1000;
       frame=requestAnimationFrame(render);
     } catch(cause) {
       if(!active||run!==token)return;
-      error=cause?.message||'轨道载入失败';
+      error=cause?.message||'The path could not load';
       console.error('Small-ball scene failed at '+loadStage,cause);
       releaseEngine();
-      loading.hidden=false;loading.textContent='轨道暂时无法载入，请重试。';retry.hidden=false;next.hidden=false;
-      next.textContent='继续';next.disabled=false;
+      loading.hidden=false;loading.textContent='The path could not load. Please try again.';retry.hidden=false;next.hidden=false;
+      next.textContent='Continue';next.disabled=false;
     }
   }
   function reset(keepWhite=false) {
-    token++;active=false;done=null;cancelAnimationFrame(frame);lastTime=0;whiteElapsed=0;
+    token++;active=false;done=null;cancelAnimationFrame(frame);lastTime=0;lastRenderReal=0;renderFrameMs=0;endingRenderRatio=null;whiteElapsed=0;
     journey?.stop();autoplay=false;
-    endingComplete=false;videoBinding=null;landscape?.clearVideo();
+    endingComplete=false;endingVideoPresented=false;videoBinding=null;landscape?.clearVideo();
     showEndingStill(false);
     if(marble?.material.uniforms.endingFade)marble.material.uniforms.endingFade.value=1;
     document.body.classList.remove('is-ending-stage');
     entryMode='drop';
+    waterTravelRetired=false;
     water?.reset();waterFlow?.reset();slabRoad?.reset();setRailReveal?.(0);arrivalAge=0;arrivalStage='drop';waterMorph=0;tailBlend=0;cubeBlend=0;slabBlend=0;arrivalBlend=0;
     setWaterContact?.(0,0);ballWaterContact=0;ballWaterLine=0;
     if(!keepWhite)paintWhite(0);
@@ -528,6 +547,8 @@
     const onRail=ready&&world&&state&&['start','rolling','checkpoint','finish'].includes(state.mode);
     return {active,ready,error,loadStage,contextLost,mode:state?.mode,entryMode,autoplay,
       viewMode:endingComplete?'final-image':'follow-ball',endingComplete,gateVisible:false,
+      endingPresentation:endingComplete?'still':endingVideoPresented?'assembled-video':'particles',
+      renderingPixelRatio:renderer?.getPixelRatio(),endingRenderRatio,renderFrameMs,
       camera:camera?.position.toArray(),target:cameraTarget?.toArray(),
       whiteOpacity,gatePosition:ready?gate.center.clone().applyMatrix4(spinCarrier.matrixWorld).toArray():null,
       continuous:true,

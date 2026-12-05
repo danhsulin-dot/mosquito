@@ -269,7 +269,7 @@ export function createMazeLandscape(THREE,track,{direct=false}={}) {
     uniforms.videoEnabled.value=texture?1:0;
     uniforms.videoAspect.value=Number.isFinite(aspect)&&aspect>0?aspect:16/9;
   }
-  function updateVideo({time=0,assemble=0,clarity=0,definition=0,opacity=1,viewport=[innerWidth,innerHeight]}={}) {
+  function updateVideo({time=0,assemble=0,clarity=0,definition=0,opacity=1,viewport=[innerWidth,innerHeight],pixelRatio=Math.min(devicePixelRatio||1,2)}={}) {
     filmTime=Number.isFinite(time)?time:0;
     uniforms.videoAssemble.value=Math.max(0,Math.min(1,assemble));
     uniforms.videoClarity.value=Math.max(0,Math.min(1,clarity));
@@ -284,8 +284,11 @@ export function createMazeLandscape(THREE,track,{direct=false}={}) {
     const cropWidth=Math.min(1,screenAspect/uniforms.videoAspect.value);
     const focus=Math.max(cropWidth/2,Math.min(1-cropWidth/2,.5+.26*softness*gather));
     uniforms.videoFocus.value.set(focus,.5);
-    uniforms.pixelRatio.value=Math.min(devicePixelRatio||1,2);
+    uniforms.pixelRatio.value=pixelRatio;
     film.update({assemble,clarity,definition,opacity,viewport});
+    // Their shader alpha is already zero here; stop submitting the invisible
+    // flowing field once the image has gathered.
+    if(uniforms.videoEnabled.value>.5&&uniforms.videoAssemble.value>=.85){tide.visible=false;rays.visible=false;}
   }
   function clearVideo() {
     uniforms.videoEnabled.value=0;uniforms.videoTexture.value=null;

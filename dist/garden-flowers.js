@@ -2,9 +2,9 @@
 // belong to each flower, so repeated drawing never introduces flickering noise.
 (() => {
   const species=[
-    {id:'lotus',label:'水莲'},{id:'poppy',label:'罂粟'},{id:'cosmos',label:'波斯菊'},
-    {id:'rose',label:'重瓣蔷薇'},{id:'iris',label:'鸢尾'},{id:'bell',label:'风铃草'},
-    {id:'spike',label:'羽穗花'},{id:'dahlia',label:'大丽花'},{id:'allium',label:'绒球花'}
+    {id:'lotus',label:'Water lily'},{id:'poppy',label:'Poppy'},{id:'cosmos',label:'Cosmos'},
+    {id:'rose',label:'Double rose'},{id:'iris',label:'Iris'},{id:'bell',label:'Bellflower'},
+    {id:'spike',label:'Feather flower'},{id:'dahlia',label:'Dahlia'},{id:'allium',label:'Allium'}
   ];
   const palettes=[
     ['#b8d9f2','#eff6ef','#7399bd','#496a81'],

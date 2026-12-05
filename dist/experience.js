@@ -1665,11 +1665,6 @@ addEventListener('keydown', event => {
 addEventListener('keyup', event => {
   if (['Enter', ' '].includes(event.key) && scene === 2) releaseImpactPress();
 });
-$('#garden-restart').addEventListener('click', () => {
-  const maze = window.mazeScene?.getState();
-  if (!transitioning && (body.classList.contains('is-ending-stage') ||
-    (maze?.active && (maze.endingComplete || maze.journey?.phase === 'ending')))) restart(true);
-});
 
 function background(top, bottom) {
   const gradient = ctx.createLinearGradient(0, 0, width, height);
@@ -2500,7 +2495,21 @@ window.ExperienceChapters = {list:experienceChapters,current:currentExperienceCh
 window.ExperienceReplay?.configure({
   read:()=>({scene,phase,transitioning,ending:window.mazeScene?.isEnding?.()===true,
     canSwat:storyNow()>=swatLockedUntil,switchReady:!!lightSwitch&&!lightSwitch.disabled}),
-  restart(){restart(true);body.classList.remove('is-covering','is-rising-ink');archedDoor?.setAttribute('aria-hidden','false');},
+  restart(){
+    restart(true);body.classList.remove('is-covering','is-rising-ink');archedDoor?.setAttribute('aria-hidden','false');
+    // Let the cached opening frame settle while the existing blackout is up.
+    if(!archedDoorVideo||(!archedDoorVideo.seeking&&archedDoorVideo.readyState>=2))return;
+    return new Promise(resolve=>{
+      let timer;
+      const ready=()=>{
+        if(archedDoorVideo.seeking||archedDoorVideo.readyState<2)return;
+        finish();
+      };
+      const finish=()=>{clearTimeout(timer);for(const event of ['seeked','loadeddata','canplay'])archedDoorVideo.removeEventListener(event,ready);resolve();};
+      for(const event of ['seeked','loadeddata','canplay'])archedDoorVideo.addEventListener(event,ready);
+      timer=setTimeout(finish,1500);ready();
+    });
+  },
   freeze:()=>window.mazeScene?.freeze?.(),
   lightsOff(){ensureAudio();playLightSwitchOff();},
   openDoor(){ensureAudio();enterNight();},switchLight:activateSwatLight,

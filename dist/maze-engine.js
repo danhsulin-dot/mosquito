@@ -2074,7 +2074,8 @@ function createMazeFilms(viewport) {
     for(const video of videos) {
       video.pause();
       video.volume=0;
-      try {video.currentTime=0;} catch(_) {}
+      // Rewind only the next active film in begin(); seeking all three here
+      // makes the first-to-second-pass transition decode unused films at once.
       video.style.display='none';
     }
   }

@@ -30,7 +30,8 @@
       this.frameCamera = null;
       this.w = innerWidth; this.h = innerHeight; this.unit = Math.min(this.w, this.h);
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      this.canvas.width = Math.round(this.w * dpr); this.canvas.height = Math.round(this.h * dpr);
+      const width=Math.round(this.w*dpr),height=Math.round(this.h*dpr);
+      if(this.canvas.width!==width||this.canvas.height!==height){this.canvas.width=width;this.canvas.height=height;}
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); this.focal = Math.max(this.w, this.h) * 1.8;
     }
     camera() {

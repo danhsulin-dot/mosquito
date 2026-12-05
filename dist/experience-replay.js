@@ -5,6 +5,7 @@
   let attempts=0,hitAt=0,nextSwat=0,nextAction=0,lightsOffCount=0;
   const replayRate=2;
   let clockAnchor=0,animationScanAt=-Infinity;
+  let replayPrepared=false,preparingReplay=false,preparationError='',preparationAttempts=0;
   const rate=()=>phase==='replay'||phase==='complete'?replayRate:1;
   const storyNow=(realNow=performance.now())=>rate()===1?realNow:clockAnchor+(realNow-clockAnchor)*replayRate;
   const history=[];
@@ -36,14 +37,31 @@
     }
   }
   function change(next) {phase=next;age=0;history.push({phase:next,at:performance.now()});}
+  const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  async function prepareReplay() {
+    if(replayPrepared||preparingReplay||phase!=='blackout')return;
+    preparingReplay=true;preparationAttempts++;
+    try {
+      // Present black before changing compositing or resetting any scene.
+      await nextFrame();
+      document.documentElement.classList.add('is-involuntary-replay');
+      document.body.classList.add('is-involuntary-replay');
+      await nextFrame();
+      await adapter.restart();
+      await nextFrame();
+      paintFloaters(0);veil.classList.add('is-visible');
+      replayPrepared=true;preparationError='';
+    }catch(cause){
+      preparationError=cause?.message||'Replay preparation failed';
+      console.error('Replay preparation failed',cause);
+    }finally{preparingReplay=false;}
+  }
   function beginReplay() {
+    if(!replayPrepared)return;
     clockAnchor=performance.now();
     change('replay');replayAge=0;phaseKey='';phaseAge=0;attempts=0;
     hitAt=12+(crypto.getRandomValues(new Uint32Array(1))[0]%5);nextSwat=0;nextAction=0;
-    document.documentElement.classList.add('is-involuntary-replay');
-    document.body.classList.add('is-involuntary-replay');
-    adapter.restart();paintFloaters(0);veil.classList.add('is-visible');
-    // Reset the original door behind black before revealing the repeat.
+    // All expensive preparation and seeking has finished behind black.
     requestAnimationFrame(()=>{if(phase==='replay')blackout.classList.remove('is-visible');});
   }
   function tick(now) {
@@ -56,10 +74,14 @@
     if(phase==='complete')return;
     age+=dt;
     if(phase==='ending-hold') {
-      if(age>=2){adapter.lightsOff();lightsOffCount++;blackout.classList.add('is-visible');change('blackout');}
+      if(age>=2){adapter.lightsOff();lightsOffCount++;blackout.classList.add('is-visible');change('blackout');prepareReplay();}
       return;
     }
-    if(phase==='blackout') {if(age>=3)beginReplay();return;}
+    if(phase==='blackout') {
+      if(!replayPrepared&&!preparingReplay)prepareReplay();
+      if(age>=3&&replayPrepared)beginReplay();
+      return;
+    }
     replayAge+=dt*replayRate;paintFloaters(replayAge);
     if(now-animationScanAt>100) {
       animationScanAt=now;
@@ -101,6 +123,6 @@
     now:storyNow,rate,delay:milliseconds=>milliseconds/rate(),
     inAutoplay:()=>phase==='replay'||phase==='complete',isLocked:()=>phase!=='idle',
     getState:()=>({phase,age,replayAge,playbackRate:rate(),sceneKey:phaseKey,sceneAge:phaseAge,attempts,hitAt,
-      lightsOffCount,inputLocked:phase!=='idle',grayscale:document.documentElement.classList.contains('is-involuntary-replay'),
+      lightsOffCount,replayPrepared,preparingReplay,preparationError,preparationAttempts,inputLocked:phase!=='idle',grayscale:document.documentElement.classList.contains('is-involuntary-replay'),
       floaters:floaters.length,history:history.map(item=>({...item}))})};
 })();

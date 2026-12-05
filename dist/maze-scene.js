@@ -11,7 +11,7 @@
   let marble,marbleRadius,reflection,planeNormal,motion;
   let landscape,gate,arrivalCamera,water,waterFlow,slabRoad,setRailReveal,setWaterContact;
   let films,journey,autoplay=false,engineLoad=null,contextLost=false,loadStage='idle';
-  let endingTexture,endingHoldTexture,endingHoldPromise,videoBinding=null,endingComplete=false;
+  let endingTexture,endingHoldTexture,endingHoldPromise,endingStill=null,videoBinding=null,endingComplete=false;
   let ballWaterContact=0,ballWaterLine=0;
   let waterLength=0,railLength=0,arrivalBlend=0;
   let track=[],lengths=[],trackLength=0,lastTime=0,spinAngle=0,arrivalAt=0,departureAt=0,departurePose;
@@ -41,7 +41,7 @@
             let timer;
             const finish=cause=>{clearTimeout(timer);script.onload=script.onerror=null;
               if(cause){script.remove();reject(cause);}else resolve();};
-            script.src='maze-engine.js?v=151'+(attempt?'&retry='+Date.now():'');
+            script.src='maze-engine.js?v=152'+(attempt?'&retry='+Date.now():'');
             script.async=true;
             script.onload=()=>finish(window.MazeEngine?null:new Error('小球资源未完整载入'));
             script.onerror=()=>finish(new Error('小球资源下载中断'));
@@ -71,6 +71,7 @@
     if(endingHoldTexture)resources.add(endingHoldTexture);
     for(const resource of resources)resource.dispose?.();
     renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();
+    endingStill?.remove();endingStill=null;
     renderer=scene=camera=engine=films=journey=endingTexture=endingHoldTexture=null;
     motion=landscape=water=waterFlow=slabRoad=marble=reflection=model=spinRoot=spinCarrier=null;
     setRailReveal=setWaterContact=null;track=[];lengths=[];trackLength=0;
@@ -94,6 +95,21 @@
     camera.far=Math.max(200,trackLength*3);
     camera.updateProjectionMatrix();
     landscape?.prepareViewport?.(width,height);
+    fitEndingStill();
+  }
+  function fitEndingStill(){
+    if(!endingStill)return;
+    const aspect=viewport.clientWidth/Math.max(1,viewport.clientHeight),imageAspect=endingStill.naturalWidth/endingStill.naturalHeight||16/9;
+    const crop=Math.min(1,aspect/imageAspect),narrow=clamp((1.3-aspect)/.4,0,1);
+    const focus=clamp(.5+.26*ease(narrow),crop/2,1-crop/2);
+    endingStill.style.objectPosition=(crop<1?(focus-crop/2)/(1-crop)*100:50)+'% 50%';
+  }
+  function showEndingStill(show){
+    if(!endingStill)return false;
+    endingStill.hidden=!show;
+    renderer.domElement.style.visibility=show?'hidden':'';
+    if(show)fitEndingStill();
+    return show;
   }
   function followBall(current, worldPosition=current.position) {
     const rearDistance=Math.max(0,current.distance-followDistance);
@@ -181,8 +197,12 @@
       };
       films.videos[2].addEventListener('loadeddata',primeEndingTexture,{once:true});
       films.preload(['particles','ending'].includes(entryMode)?2:['tail','cubes','slabs'].includes(entryMode)?1:0);
-      endingHoldPromise=new THREE.TextureLoader().loadAsync('./maze-ending-hold.jpg?v=143').then(texture=>{
+      endingHoldPromise=new THREE.TextureLoader().loadAsync('./maze-ending-hold.jpg?v=143').then(async texture=>{
+        if(typeof texture.image.decode==='function')await texture.image.decode().catch(()=>{});
         if(renderer!==preparedRenderer){texture.dispose();return null;}
+        endingStill=texture.image;endingStill.alt='';endingStill.setAttribute('aria-hidden','true');endingStill.hidden=true;
+        Object.assign(endingStill.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'cover',zIndex:'2',pointerEvents:'none'});
+        viewport.append(endingStill);
         texture.colorSpace=THREE.NoColorSpace;endingHoldTexture=texture;return texture;
       }).catch(()=>null);
       scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(touch?65:61,1,.025,1000);
@@ -275,6 +295,9 @@
     const state=journey?.getState(),phase=state?.phase;
     const endingPhase=['transition3','loading3','film3','ending'].includes(phase);
     endingComplete=phase==='ending';
+    if(endingComplete&&showEndingStill(true)){
+      marble.visible=false;document.body.classList.add('is-ending-stage');return;
+    }
     const dissolvingStone=phase==='film2'&&distance>waterLength-6;
     const reveal=endingPhase||dissolvingStone?state.transitionBlend:journey?.isAutomatic()?0:particleOpacityAt(distance);
     landscape.update(.66+.34*railProgress(distance),distance,elapsed,reveal);
@@ -414,7 +437,8 @@
       if(state.mode==='departure')beginDeparture(now);
     }
     updateHint();
-    renderer.render(scene,camera);frame=requestAnimationFrame(render);
+    if(endingStill?.hidden!==false)renderer.render(scene,camera);
+    frame=requestAnimationFrame(render);
   }
   async function start(callback,options={}) {
     const requestedEntry=options?.entry==='rail'?'particles':options?.entry;
@@ -455,7 +479,7 @@
         if(entry==='ending')motion.state.mode='ending';
       }
       loading.hidden=true;updateHint();
-      renderer.render(scene,camera);
+      if(endingStill?.hidden!==false)renderer.render(scene,camera);
       // Begin the fall after the first shader compilation has finished.
       arrivalAt=storyNow()/1000;
       frame=requestAnimationFrame(render);
@@ -472,6 +496,7 @@
     token++;active=false;done=null;cancelAnimationFrame(frame);lastTime=0;whiteElapsed=0;
     journey?.stop();autoplay=false;
     endingComplete=false;videoBinding=null;landscape?.clearVideo();
+    showEndingStill(false);
     if(marble?.material.uniforms.endingFade)marble.material.uniforms.endingFade.value=1;
     document.body.classList.remove('is-ending-stage');
     entryMode='drop';
